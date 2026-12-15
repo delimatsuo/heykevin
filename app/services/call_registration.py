@@ -31,6 +31,7 @@ from app.utils.logging import get_logger
 
 logger = get_logger(__name__)
 REGISTRATION_TIMEOUT_SECONDS = 2.0
+CLOSE_REGISTRATION_TIMEOUT_SECONDS = 8.0
 REGISTRATION_FENCE_TIMEOUT_SECONDS = 0.5
 RECEIPT_RPC_TIMEOUT_SECONDS = 0.5
 RECEIPT_FIELD = "_screening_registration"
@@ -274,7 +275,7 @@ also fenced by the retained receipt. No terminal marker contains caller PII.
     validate_call_sid(call_sid)
     marker = {"call_sid": call_sid, "state": "ended", "state_updated_at": time.time()}
     try:
-        async with asyncio.timeout(REGISTRATION_TIMEOUT_SECONDS):
+        async with asyncio.timeout(CLOSE_REGISTRATION_TIMEOUT_SECONDS):
             ref = cache._get_ref(call_sid)
             await asyncio.to_thread(cache.run_rtdb_transaction, ref, lambda _current: marker)
         return True

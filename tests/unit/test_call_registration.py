@@ -274,6 +274,67 @@ async def test_status_tombstone_precedes_blocked_history_and_receipt_outlives_it
 
 
 @pytest.mark.asyncio
+async def test_close_call_registration_uses_dedicated_timeout_budget(monkeypatch):
+    assert registration.REGISTRATION_TIMEOUT_SECONDS < registration.CLOSE_REGISTRATION_TIMEOUT_SECONDS <= 10.0
+    stores = registration_stores(monkeypatch)
+    assert await registration.register_screening_call(call())
+    entered, release = threading.Event(), threading.Event()
+    original_headers = stores.client.headers
+
+    def slow_write(*args, **kwargs):
+        entered.set()
+        assert release.wait(2)
+        return original_headers(*args, **kwargs)
+
+    monkeypatch.setattr(stores.client, "headers", slow_write)
+    monkeypatch.setattr(registration, "REGISTRATION_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(registration, "CLOSE_REGISTRATION_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(calls, "save_call", AsyncMock(return_value=True))
+    status = asyncio.create_task(twilio_incoming.handle_status(Form(CallStatus="completed")))
+    try:
+        assert await asyncio.to_thread(entered.wait, 1)
+        await asyncio.sleep(0.05)  # Exceeds REGISTRATION_TIMEOUT_SECONDS but stays within close budget.
+        release.set()
+        assert await status == {"status": "ok"}
+        marker = stores.client.records["CA_registration"]
+        assert set(marker) == {"call_sid", "state", "state_updated_at"}
+        assert marker["state"] == "ended"
+    finally:
+        release.set()
+        await asyncio.gather(status, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_close_call_registration_still_bounds_stalled_rtdb(monkeypatch):
+    stores = registration_stores(monkeypatch)
+    assert await registration.register_screening_call(call())
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    original_headers = stores.client.headers
+
+    def stalled_write(*args, **kwargs):
+        entered.set()
+        try:
+            release.wait(2)
+            return original_headers(*args, **kwargs)
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(stores.client, "headers", stalled_write)
+    monkeypatch.setattr(registration, "CLOSE_REGISTRATION_TIMEOUT_SECONDS", 0.05)
+    save = AsyncMock(return_value=True)
+    monkeypatch.setattr(calls, "save_call", save)
+    try:
+        async with asyncio.timeout(1.0):
+            response = await twilio_incoming.handle_status(Form(CallStatus="completed"))
+        assert entered.is_set()
+        assert response.status_code == 500
+        save.assert_awaited_once()
+    finally:
+        release.set()
+        await asyncio.to_thread(finished.wait, 2)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("sid", ["", "../active_calls", "a/b", ".", "a" * 81])
 async def test_invalid_ids_never_touch_authority(monkeypatch, sid):
     from fastapi import HTTPException

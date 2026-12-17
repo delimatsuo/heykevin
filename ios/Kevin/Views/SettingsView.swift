@@ -25,9 +25,9 @@ private func regulatoryAddressErrorMessage(for result: RegulatoryAddress.Validat
 }
 
 /// Persistent single state owner for all Settings and Assistant configuration.
-/// Supplies the Kevin tab (assistantScreen) as a stable AnyView to the root and
-/// owns the presentation of the Account sheet.
-struct SettingsHost<Root: View>: View {
+/// Hosts the Calls and Kevin tabs directly without `AnyView` type erasure so
+/// SwiftUI preserves structural identity across iPhone Duo fold/unfold transitions.
+struct SettingsHost<CallsTab: View>: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.scenePhase) private var scenePhase
 
@@ -35,9 +35,11 @@ struct SettingsHost<Root: View>: View {
     var shouldScrollToGoogleCalendar: Binding<Bool>? = nil
     var shouldScrollToJobber: Binding<Bool>? = nil
     var onDismissAccount: (() -> Void)? = nil
+    let selectedTab: Binding<FrontendTab>?
+    let callsTabBadge: String?
     let assistantIsSelected: Bool
     let onOpenCall: (CallPresentationLease) -> Void
-    let root: (AnyView) -> Root
+    let callsTab: (() -> CallsTab)?
 
     // MARK: - State
 
@@ -187,21 +189,48 @@ struct SettingsHost<Root: View>: View {
         shouldScrollToGoogleCalendar: Binding<Bool>? = nil,
         shouldScrollToJobber: Binding<Bool>? = nil,
         onDismissAccount: (() -> Void)? = nil,
+        selectedTab: Binding<FrontendTab>,
+        callsTabBadge: String?,
         assistantIsSelected: Bool,
         onOpenCall: @escaping (CallPresentationLease) -> Void,
-        root: @escaping (AnyView) -> Root
+        @ViewBuilder callsTab: @escaping () -> CallsTab
     ) {
         self._isAccountPresented = isAccountPresented
         self.shouldScrollToGoogleCalendar = shouldScrollToGoogleCalendar
         self.shouldScrollToJobber = shouldScrollToJobber
         self.onDismissAccount = onDismissAccount
+        self.selectedTab = selectedTab
+        self.callsTabBadge = callsTabBadge
         self.assistantIsSelected = assistantIsSelected
         self.onOpenCall = onOpenCall
-        self.root = root
+        self.callsTab = callsTab
     }
 
     var body: some View {
-        root(AnyView(assistantScreenView))
+        Group {
+            if let selectedTab, let callsTab {
+                TabView(selection: selectedTab) {
+                    callsTab()
+                        .tabItem {
+                            Label(String(localized: "Calls"), systemImage: "phone.badge.waveform")
+                        }
+                        .tag(FrontendTab.calls)
+                        .badge(callsTabBadge)
+                        .accessibilityIdentifier("calls.tab")
+
+                    NavigationStack {
+                        assistantScreenView
+                    }
+                    .tabItem {
+                        Label(String(localized: "Kevin"), systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                    .tag(FrontendTab.kevin)
+                    .accessibilityIdentifier("kevin.tab")
+                }
+            } else {
+                assistantScreenView
+            }
+        }
             .sheet(isPresented: $isAccountPresented, onDismiss: {
                 cancelPendingDeleteConfirmation()
                 if activePaywallDestination == .account {
@@ -430,20 +459,9 @@ struct SettingsHost<Root: View>: View {
                     Button {
                         isAccountPresented = true
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "person.crop.circle")
-                                .font(.system(size: 14, weight: .semibold))
-                            Text(String(localized: "Settings"))
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .foregroundStyle(Color.hkInk)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Color.hkSurface))
-                        .overlay(Capsule().strokeBorder(Color.hkDivider, lineWidth: 1))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        Label(String(localized: "Settings"), systemImage: "person.crop.circle")
                     }
+                    .tint(Color.hkInk)
                     .accessibilityIdentifier("nav.settings")
                     .accessibilityLabel(String(localized: "Settings"))
                 }
@@ -2703,6 +2721,27 @@ struct SettingsHost<Root: View>: View {
     }
 }
 
+extension SettingsHost where CallsTab == EmptyView {
+    init(
+        isAccountPresented: Binding<Bool>,
+        shouldScrollToGoogleCalendar: Binding<Bool>? = nil,
+        shouldScrollToJobber: Binding<Bool>? = nil,
+        onDismissAccount: (() -> Void)? = nil,
+        assistantIsSelected: Bool,
+        onOpenCall: @escaping (CallPresentationLease) -> Void
+    ) {
+        self._isAccountPresented = isAccountPresented
+        self.shouldScrollToGoogleCalendar = shouldScrollToGoogleCalendar
+        self.shouldScrollToJobber = shouldScrollToJobber
+        self.onDismissAccount = onDismissAccount
+        self.selectedTab = nil
+        self.callsTabBadge = nil
+        self.assistantIsSelected = assistantIsSelected
+        self.onOpenCall = onOpenCall
+        self.callsTab = nil
+    }
+}
+
 /// Backward compatibility wrapper for SettingsView.
 struct SettingsView: View {
     @EnvironmentObject var appState: AppState
@@ -2712,9 +2751,7 @@ struct SettingsView: View {
             isAccountPresented: .constant(false),
             assistantIsSelected: true,
             onOpenCall: { _ in }
-        ) { assistantView in
-            assistantView
-        }
+        )
     }
 }
 

@@ -363,66 +363,78 @@ struct LiveCallDetailView: View {
         if lease.isValid(auth: currentAuth, scope: currentScope) {
             let sid = lease.scope.callSid
 
-            VStack(spacing: 0) {
-                // Header Strip
-                liveHeaderStrip(sid: sid)
+            DuoSplitContainer(horizontalRatio: 0.58, verticalRatio: 0.52) { _ in
+                VStack(spacing: 0) {
+                    // Header Strip
+                    liveHeaderStrip(sid: sid)
 
-                // Scrollable Live Transcript
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            if appState.transcriptLines.isEmpty {
-                                VStack(spacing: 8) {
-                                    ProgressView()
-                                        .padding(.top, 32)
-                                    Text(String(localized: "Listening to conversation…"))
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                    // Scrollable Live Transcript
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            LazyVStack(spacing: 12) {
+                                if appState.transcriptLines.isEmpty {
+                                    VStack(spacing: 8) {
+                                        ProgressView()
+                                            .padding(.top, 32)
+                                        Text(String(localized: "Listening to conversation…"))
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                } else {
+                                    ForEach(Array(appState.transcriptLines.enumerated()), id: \.offset) { idx, line in
+                                        TranscriptBubble(text: line.text)
+                                            .id(idx)
+                                    }
                                 }
-                                .frame(maxWidth: .infinity)
-                            } else {
-                                ForEach(Array(appState.transcriptLines.enumerated()), id: \.offset) { idx, line in
-                                    TranscriptBubble(text: line.text)
-                                        .id(idx)
-                                }
+
                             }
-
+                            .scrollTargetLayout()
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
                         }
-                        .scrollTargetLayout()
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                    }
-                    .scrollPosition(id: $visibleTranscriptIndex, anchor: .bottom)
-                    .onAppear {
-                        if !appState.transcriptLines.isEmpty {
-                            proxy.scrollTo(appState.transcriptLines.count - 1, anchor: .bottom)
+                        .scrollPosition(id: $visibleTranscriptIndex, anchor: .bottom)
+                        .onAppear {
+                            if let saved = visibleTranscriptIndex,
+                               saved < appState.transcriptLines.count {
+                                proxy.scrollTo(saved, anchor: .bottom)
+                            } else if !appState.transcriptLines.isEmpty {
+                                proxy.scrollTo(appState.transcriptLines.count - 1, anchor: .bottom)
+                            }
                         }
-                    }
-                    .onChange(of: appState.transcriptLines.count) { oldCount, newCount in
-                        // The old visible row records where the reader was before the append.
-                        if newCount > 0 && (visibleTranscriptIndex ?? oldCount) >= oldCount - 2 {
-                            withAnimation {
-                                proxy.scrollTo(newCount - 1, anchor: .bottom)
+                        .onChange(of: appState.transcriptLines.count) { oldCount, newCount in
+                            // The old visible row records where the reader was before the append.
+                            if newCount > 0 && (visibleTranscriptIndex ?? oldCount) >= oldCount - 2 {
+                                withAnimation {
+                                    proxy.scrollTo(newCount - 1, anchor: .bottom)
+                                }
                             }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } secondary: { isSplit in
+                if isSplit {
+                    liveControlDeck(sid: sid)
+                } else {
+                    VStack(spacing: 0) {
+                        // Coordinator Error
+                        if let errorMsg = coordinator.errorMessage(for: sid) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .foregroundStyle(.red)
+                                Text(errorMsg)
+                                    .font(.footnote)
+                                    .foregroundStyle(.red)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                        }
 
-                // Coordinator Error
-                if let errorMsg = coordinator.errorMessage(for: sid) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.red)
-                        Text(errorMsg)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                        // Bottom Action Bar
+                        liveActionBar(sid: sid)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
                 }
-
-                // Bottom Action Bar
-                liveActionBar(sid: sid)
             }
             .background(Color.hkWarmCanvas.ignoresSafeArea())
             .navigationTitle(String(localized: "Live Call"))
@@ -440,12 +452,14 @@ struct LiveCallDetailView: View {
                     }
                 }
                 #endif
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Done")) {
-                        onDone?()
+                if let onDone {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "Done")) {
+                            onDone()
+                        }
+                        .font(.headline)
+                        .accessibilityIdentifier("call.liveDone")
                     }
-                    .font(.headline)
-                    .accessibilityIdentifier("call.liveDone")
                 }
             }
         } else {
@@ -455,12 +469,14 @@ struct LiveCallDetailView: View {
                 description: Text(String(localized: "This call is no longer active."))
             )
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Done")) {
-                        onDone?()
+                if let onDone {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "Done")) {
+                            onDone()
+                        }
+                        .font(.headline)
+                        .accessibilityIdentifier("call.liveDone")
                     }
-                    .font(.headline)
-                    .accessibilityIdentifier("call.liveDone")
                 }
             }
         }
@@ -531,6 +547,99 @@ struct LiveCallDetailView: View {
         .overlay(alignment: .bottom) {
             Divider()
         }
+    }
+
+    /// Tactile control deck presented on the secondary pane when iPhone Duo is
+    /// unfolded or propped in tabletop posture, keeping actions off the fold crease.
+    private func liveControlDeck(sid: String) -> some View {
+        GeometryReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    VStack(spacing: 6) {
+                        Text(callerDisplayName)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(Color.hkInk)
+                            .multilineTextAlignment(.center)
+
+                        Text(callerSubtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.hkInkSecondary)
+                            .multilineTextAlignment(.center)
+
+                        TimelineView(.periodic(from: .now, by: 1.0)) { _ in
+                            Text(formattedElapsed)
+                                .font(.footnote.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.hkInkMuted)
+                        }
+                    }
+
+                    if let errorMsg = coordinator.errorMessage(for: sid) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundStyle(.red)
+                            Text(errorMsg)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.hkAmberTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    VStack(spacing: 12) {
+                        if coordinator.canCheckStatus(for: sid) {
+                            Button(String(localized: "Check status")) {
+                                Task {
+                                    #if DEBUG
+                                    if AppStoreScreenshotFixtures.isEnabled { return }
+                                    #endif
+                                    let auth = appState.currentAuthContext()
+                                    let scope = appState.callLifecycleSnapshot
+                                    guard lease.isValid(auth: auth, scope: scope) else { return }
+                                    _ = await coordinator.checkStatus(callSid: sid)
+                                }
+                            }
+                            .buttonStyle(HKSecondaryButtonStyle())
+                            .disabled(AppStoreScreenshotFixtures.isEnabled)
+                            .accessibilityIdentifier("call.liveCheckStatus")
+                        }
+
+                        if appState.callIgnored || coordinator.isTakingMessage(for: sid) {
+                            Button {
+                                let auth = appState.currentAuthContext()
+                                let scope = appState.callLifecycleSnapshot
+                                if lease.isValid(auth: auth, scope: scope) {
+                                    appState.clearActiveCall()
+                                    StoreReviewManager.shared.incrementScreenedCallCount()
+                                    StoreReviewManager.shared.requestReviewIfEligible()
+                                    onDone?()
+                                }
+                            } label: {
+                                Text(String(localized: "Dismiss Call"))
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 50)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(.primary)
+                            .accessibilityIdentifier("call.liveDismiss")
+                        } else {
+                            pickupButton(sid: sid)
+                            takeMessageButton(sid: sid)
+                        }
+                    }
+                    .frame(maxWidth: 360)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
+            }
+        }
+        .background(Color.white)
+        .overlay(alignment: .top) {
+            Divider()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("call.liveControlDeck")
     }
 
     private func liveActionBar(sid: String) -> some View {
@@ -685,6 +794,7 @@ struct LiveCallDetailView: View {
 
 /// A single transcript chat bubble.
 private struct TranscriptBubble: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let text: String
 
     private var isKevin: Bool {
@@ -735,7 +845,10 @@ private struct TranscriptBubble: View {
                         }
                     }
             }
-            .frame(maxWidth: 290, alignment: isKevin ? .trailing : .leading)
+            .frame(
+                maxWidth: DuoLayoutPolicy.transcriptBubbleMaxWidth(horizontalSizeClass: horizontalSizeClass),
+                alignment: isKevin ? .trailing : .leading
+            )
 
             if !isKevin {
                 Spacer(minLength: 32)

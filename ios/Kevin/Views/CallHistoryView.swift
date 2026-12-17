@@ -8,22 +8,30 @@ struct CallHistoryView: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject var historyModel: CallHistoryModel
     @ObservedObject var navigation: FrontendNavigation
+    var selectedCallId: String? = nil
     var onOpenSettings: (() -> Void)? = nil
     @State private var isSwitchingBannerMode = false
 
     init(
         historyModel: CallHistoryModel,
         navigation: FrontendNavigation,
+        selectedCallId: String? = nil,
         onOpenSettings: (() -> Void)? = nil
     ) {
         self.historyModel = historyModel
         self.navigation = navigation
+        self.selectedCallId = selectedCallId
         self.onOpenSettings = onOpenSettings
     }
 
     var body: some View {
         NavigationStack {
-            List {
+            callHistoryList
+        }
+    }
+
+    private var callHistoryList: some View {
+        List {
                 // Top prominent active call card if a call is currently live
                 if let lease = appState.ownedActiveCallLease {
                     Section {
@@ -111,7 +119,11 @@ struct CallHistoryView: View {
                         ) {
                             ForEach(group.calls) { call in
                                 Button(action: navigation.makeHistoricalSelectionAction(call: call, expectedAuth: historyModel.activeAuthContext)) {
-                                    CallRow(call: call, isUnread: historyModel.isCallUnread(call))
+                                    CallRow(
+                                        call: call,
+                                        isUnread: historyModel.isCallUnread(call),
+                                        isSelected: selectedCallId == call.id
+                                    )
                                 }
                                 .buttonStyle(.plain)
                                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -139,13 +151,14 @@ struct CallHistoryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(
-                        String(localized: "Mark All Read"),
                         action: historyModel.makeMarkAllReadAction(expectedAuth: historyModel.activeAuthContext)
-                    )
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(historyModel.unreadCount > 0 ? Color.hkInk : Color.hkInkMuted)
+                    ) {
+                        Label(String(localized: "Mark All Read"), systemImage: "checkmark.circle")
+                    }
+                    .tint(historyModel.unreadCount > 0 ? Color.hkInk : Color.hkInkMuted)
                     .disabled(historyModel.unreadCount == 0)
                     .accessibilityIdentifier("calls.markAllRead")
+                    .accessibilityLabel(String(localized: "Mark All Read"))
                     .accessibilityHint(String(localized: "Marks all calls in this history as read, including hidden pages."))
                 }
 
@@ -153,18 +166,9 @@ struct CallHistoryView: View {
                     Button {
                         onOpenSettings?()
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "person.crop.circle")
-                            Text(String(localized: "Settings"))
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.hkInk)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Color.hkSurface))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        Label(String(localized: "Settings"), systemImage: "person.crop.circle")
                     }
+                    .tint(Color.hkInk)
                     .accessibilityIdentifier("nav.settings")
                     .accessibilityLabel(String(localized: "Settings"))
                 }
@@ -178,7 +182,6 @@ struct CallHistoryView: View {
                 #endif
                 StoreReviewManager.shared.requestReviewIfEligible()
             }
-        }
     }
 
     // MARK: - Subviews
@@ -561,6 +564,7 @@ struct CallRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let call: CallRecord
     var isUnread: Bool = false
+    var isSelected: Bool = false
 
     private var isAccessibilitySize: Bool {
         dynamicTypeSize.isAccessibilitySize
@@ -647,7 +651,7 @@ struct CallRow: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.hkDivider, lineWidth: 1)
+                .stroke(isSelected ? Color.hkInk : Color.hkDivider, lineWidth: isSelected ? 2 : 1)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.accessibilitySummary(call: call, isUnread: isUnread))
@@ -742,7 +746,7 @@ struct CallDetailView: View {
     }
 
     private var call: CallRecord {
-        lease.call
+        historyModel.allCalls.first(where: { $0.id == lease.callId }) ?? lease.call
     }
 
     private var callerWasTexted: Bool {
@@ -1241,6 +1245,7 @@ private struct DetailRow: View {
 }
 
 struct TranscriptRow: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let line: String
 
     private var speaker: String {
@@ -1311,7 +1316,10 @@ struct TranscriptRow: View {
                         }
                     }
             }
-            .frame(maxWidth: 290, alignment: isKevin ? .trailing : .leading)
+            .frame(
+                maxWidth: DuoLayoutPolicy.transcriptBubbleMaxWidth(horizontalSizeClass: horizontalSizeClass),
+                alignment: isKevin ? .trailing : .leading
+            )
 
             if isKevin {
                 speakerAvatar

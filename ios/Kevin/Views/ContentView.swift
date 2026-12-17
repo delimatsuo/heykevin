@@ -14,6 +14,7 @@ struct ContentView: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject var callManager = CallManager.shared
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var historyModel: CallHistoryModel
     @StateObject private var frontendNav = FrontendNavigation()
 
@@ -41,78 +42,24 @@ struct ContentView: View {
             shouldScrollToGoogleCalendar: $frontendNav.shouldScrollToGoogleCalendar,
             shouldScrollToJobber: $frontendNav.shouldScrollToJobber,
             onDismissAccount: {
-                let hasOpenSheets = frontendNav.presentedSheet != nil || showWhatsNew
+                let hasOpenSheets = hasModalPresentedSheet || showWhatsNew
                 frontendNav.handleAccountDismissed(hasRemainingSheets: hasOpenSheets)
             },
+            selectedTab: $frontendNav.selectedTab,
+            callsTabBadge: callsTabBadge,
             assistantIsSelected: frontendNav.selectedTab == .kevin,
             onOpenCall: { lease in
                 frontendNav.openLive(lease: lease)
             }
-        ) { assistantScreen in
-            TabView(selection: $frontendNav.selectedTab) {
-                CallHistoryView(
-                    historyModel: historyModel,
-                    navigation: frontendNav,
-                    onOpenSettings: {
-                        frontendNav.openAccount()
-                    }
-                )
-                .tabItem {
-                    Label(String(localized: "Calls"), systemImage: "phone.badge.waveform")
-                }
-                .tag(FrontendTab.calls)
-                .badge(callsTabBadge)
-                .accessibilityIdentifier("calls.tab")
-
-                NavigationStack {
-                    assistantScreen
-                }
-                .tabItem {
-                    Label(String(localized: "Kevin"), systemImage: "person.crop.circle.badge.checkmark")
-                }
-                .tag(FrontendTab.kevin)
-                .accessibilityIdentifier("kevin.tab")
-            }
+        ) {
+            callsTabRoot
         }
-        .sheet(item: $frontendNav.presentedSheet, onDismiss: {
+        .sheet(item: compactSheetBinding, onDismiss: {
             let hasOpenSheets = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || showWhatsNew
             frontendNav.handleSheetDismissed(hasRemainingSheets: hasOpenSheets)
         }) { sheet in
             NavigationStack {
-                switch sheet {
-                case .historicalDetail(let lease):
-                    CallDetailView(lease: lease, historyModel: historyModel)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button(String(localized: "Done")) {
-                                    frontendNav.dismissSheet()
-                                }
-                                .font(.headline)
-                                .accessibilityIdentifier("calls.detailDone")
-                            }
-                        }
-                case .liveCallDetail(let lease):
-                    LiveCallDetailView(lease: lease, onDone: {
-                        frontendNav.dismissSheet()
-                    })
-                case .unavailableNotification(_, let message, _):
-                    ContentUnavailableView(
-                        String(localized: "Call details unavailable"),
-                        systemImage: "phone.badge.questionmark",
-                        description: Text(message.isEmpty
-                            ? String(localized: "This call is no longer in your history.")
-                            : message)
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(String(localized: "Done")) {
-                                frontendNav.dismissSheet()
-                            }
-                            .font(.headline)
-                            .accessibilityIdentifier("calls.unavailableDone")
-                        }
-                    }
-                }
+                rootSheetContent(for: sheet)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -138,11 +85,27 @@ struct ContentView: View {
         }
         .onChange(of: appState.hasActiveCall) { previousHadCall, currentHasCall in
             if previousHadCall && !currentHasCall {
+                if !hasModalPresentedSheet, case .liveCallDetail = frontendNav.presentedSheet {
+                    frontendNav.dismissSheet()
+                }
                 #if DEBUG
                 if AppStoreScreenshotFixtures.isEnabled { return }
                 #endif
                 Task {
                     await historyModel.loadCalls()
+                }
+            }
+        }
+        .onChange(of: frontendNav.selectedTab) { oldTab, newTab in
+            if oldTab == .calls,
+               newTab != .calls,
+               DuoLayoutPolicy.usesSplitDetailPane(horizontalSizeClass: horizontalSizeClass),
+               let sheet = frontendNav.presentedSheet {
+                switch sheet {
+                case .liveCallDetail, .unavailableNotification:
+                    frontendNav.dismissSheet()
+                case .historicalDetail:
+                    break
                 }
             }
         }
@@ -174,7 +137,7 @@ struct ContentView: View {
             if isOnCall {
                 LiveCallObserver.shared.stop()
                 let lease = callManager.presentationLease
-                let hasOpen = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || frontendNav.presentedSheet != nil || showWhatsNew
+                let hasOpen = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || hasModalPresentedSheet || showWhatsNew
                 if showWhatsNew {
                     showWhatsNew = false
                 }
@@ -230,7 +193,7 @@ struct ContentView: View {
         }
         // Feature announcement for 1.2.8
         .sheet(isPresented: $showWhatsNew, onDismiss: {
-            let hasOpenSheets = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || frontendNav.presentedSheet != nil
+            let hasOpenSheets = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || hasModalPresentedSheet
             frontendNav.handleSheetDismissed(hasRemainingSheets: hasOpenSheets)
         }) {
             WhatsNewSheet(needsCalendar: !appState.googleCalendarConnected)
@@ -279,7 +242,7 @@ struct ContentView: View {
             if callManager.isOnCall,
                let lease = callManager.presentationLease,
                lease.isValid(auth: appState.currentAuthContext(), scope: appState.callLifecycleSnapshot) {
-                let hasOpen = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || frontendNav.presentedSheet != nil || showWhatsNew
+                let hasOpen = frontendNav.isAccountPresented || frontendNav.isAccountDismissalInProgress || hasModalPresentedSheet || showWhatsNew
                 if showWhatsNew {
                     showWhatsNew = false
                 }
@@ -320,13 +283,24 @@ struct ContentView: View {
             Task { await historyModel.loadCalls() }
         }
         .onOpenURL { url in
+            let isReady = appState.sessionState == .ready
+            let isOnboarded = appState.isOnboarded
+            let isBusinessMode = !appState.isPersonalMode
+            let isOnCall = callManager.isOnCall || appState.hasActiveCall
+            let hasBlocking = showForcedPaywall || showWhatsNew || hasModalPresentedSheet
+            if JobberDeepLinkValidator.isValidJobberDeepLink(url),
+               isReady, isOnboarded, isBusinessMode, !isOnCall, !hasBlocking,
+               !hasModalPresentedSheet,
+               case .historicalDetail = frontendNav.presentedSheet {
+                frontendNav.dismissHistoricalDetail()
+            }
             frontendNav.handleDeepLink(
                 url: url,
-                isReady: appState.sessionState == .ready,
-                isOnboarded: appState.isOnboarded,
-                isBusinessMode: !appState.isPersonalMode,
-                isOnCall: callManager.isOnCall || appState.hasActiveCall,
-                hasBlockingPresentation: showForcedPaywall || showWhatsNew || frontendNav.presentedSheet != nil
+                isReady: isReady,
+                isOnboarded: isOnboarded,
+                isBusinessMode: isBusinessMode,
+                isOnCall: isOnCall,
+                hasBlockingPresentation: hasBlocking
             )
         }
     }
@@ -344,6 +318,168 @@ struct ContentView: View {
                 appState.notificationCallMessage = ""
             }
         }
+    }
+
+    private var hasModalPresentedSheet: Bool {
+        DuoLayoutPolicy.presentsDetailAsSheet(
+            sheet: frontendNav.presentedSheet,
+            horizontalSizeClass: horizontalSizeClass,
+            selectedTab: frontendNav.selectedTab
+        )
+    }
+
+    private var compactSheetBinding: Binding<RootNavigationSheet?> {
+        Binding(
+            get: {
+                hasModalPresentedSheet ? frontendNav.presentedSheet : nil
+            },
+            set: { newValue in
+                guard hasModalPresentedSheet else {
+                    return
+                }
+                frontendNav.presentedSheet = newValue
+            }
+        )
+    }
+
+    private var selectedSplitCallId: String? {
+        if case .historicalDetail(let lease) = frontendNav.presentedSheet {
+            return lease.callId
+        }
+        return nil
+    }
+
+    /// Adaptive Calls tab root. Keeps a single `CallHistoryView` instance across
+    /// compact and regular widths so scroll position and search state survive fold/unfold.
+    private var callsTabRoot: some View {
+        let isSplit = DuoLayoutPolicy.usesSplitDetailPane(horizontalSizeClass: horizontalSizeClass)
+        return HStack(spacing: 0) {
+            CallHistoryView(
+                historyModel: historyModel,
+                navigation: frontendNav,
+                selectedCallId: isSplit ? selectedSplitCallId : nil,
+                onOpenSettings: {
+                    frontendNav.openAccount()
+                }
+            )
+            .frame(
+                minWidth: isSplit ? 310 : nil,
+                idealWidth: isSplit ? 360 : nil,
+                maxWidth: isSplit ? 400 : .infinity
+            )
+
+            if isSplit {
+                Divider()
+                NavigationStack {
+                    callsSplitDetailContent
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Color.hkWarmCanvas.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var callsSplitDetailContent: some View {
+        if let sheet = frontendNav.presentedSheet {
+            switch sheet {
+            case .historicalDetail(let lease):
+                CallDetailView(lease: lease, historyModel: historyModel)
+                    .id(lease.id)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(String(localized: "Done")) {
+                                frontendNav.dismissSheet()
+                            }
+                            .font(.headline)
+                            .accessibilityIdentifier("calls.detailDone")
+                        }
+                    }
+            case .liveCallDetail(let lease):
+                LiveCallDetailView(lease: lease, onDone: nil)
+                    .id(lease.scope.callSid)
+            case .unavailableNotification(_, let message, _):
+                ContentUnavailableView(
+                    String(localized: "Call details unavailable"),
+                    systemImage: "phone.badge.questionmark",
+                    description: Text(message.isEmpty
+                        ? String(localized: "This call is no longer in your history.")
+                        : message)
+                )
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "Done")) {
+                            frontendNav.dismissSheet()
+                        }
+                        .font(.headline)
+                        .accessibilityIdentifier("calls.unavailableDone")
+                    }
+                }
+            }
+        } else if let activeLease = appState.ownedActiveCallLease {
+            LiveCallDetailView(lease: activeLease, onDone: nil)
+                .id(activeLease.scope.callSid)
+        } else {
+            callsSplitEmptyDetail
+        }
+    }
+
+    @ViewBuilder
+    private func rootSheetContent(for sheet: RootNavigationSheet) -> some View {
+        switch sheet {
+        case .historicalDetail(let lease):
+            CallDetailView(lease: lease, historyModel: historyModel)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: "Done")) {
+                            frontendNav.dismissSheet()
+                        }
+                        .font(.headline)
+                        .accessibilityIdentifier("calls.detailDone")
+                    }
+                }
+        case .liveCallDetail(let lease):
+            LiveCallDetailView(lease: lease, onDone: {
+                frontendNav.dismissSheet()
+            })
+        case .unavailableNotification(_, let message, _):
+            ContentUnavailableView(
+                String(localized: "Call details unavailable"),
+                systemImage: "phone.badge.questionmark",
+                description: Text(message.isEmpty
+                    ? String(localized: "This call is no longer in your history.")
+                    : message)
+            )
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Done")) {
+                        frontendNav.dismissSheet()
+                    }
+                    .font(.headline)
+                    .accessibilityIdentifier("calls.unavailableDone")
+                }
+            }
+        }
+    }
+
+    private var callsSplitEmptyDetail: some View {
+        VStack(spacing: 16) {
+            KevinMark(size: 64)
+
+            Text(String(localized: "Select a call"))
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Color.hkInk)
+
+            Text(String(localized: "Choose a call from the journal to read its summary, transcript, and follow-up actions side by side."))
+                .font(.subheadline)
+                .foregroundStyle(Color.hkInkSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.hkWarmCanvas.ignoresSafeArea())
+        .accessibilityIdentifier("calls.splitEmptyDetail")
     }
 
     private var callsTabBadge: String? {

@@ -6,6 +6,7 @@ struct InCallView: View {
     @ObservedObject var callManager = CallManager.shared
     @State private var elapsed: TimeInterval = 0
     @State private var timer: Timer?
+    @State private var visibleTranscriptIndex: Int?
 
     var body: some View {
         let auth = appState.currentAuthContext()
@@ -20,63 +21,82 @@ struct InCallView: View {
                 let snapshot = appState.screeningTranscript(for: lease)
                 let lines = snapshot?.lines ?? []
 
-                VStack(spacing: 0) {
-                    // Compact Caller Header
-                    compactHeader
-                        .padding(.top, 16)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 12)
+                DuoSplitContainer(horizontalRatio: 0.55, verticalRatio: 0.50) { _ in
+                    VStack(spacing: 0) {
+                        // Compact Caller Header
+                        compactHeader
+                            .padding(.top, 16)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 12)
 
-                    Divider()
-                        .background(Color.hkDivider)
+                        Divider()
+                            .background(Color.hkDivider)
 
-                    // Frozen Screening Transcript Area (occupies available space)
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(String(localized: "Before you joined"))
-                                .font(.caption.weight(.semibold))
-                                .textCase(.uppercase)
-                                .tracking(0.6)
-                                .foregroundStyle(Color.hkInkSecondary)
-                                .accessibilityIdentifier("incall.section.beforeJoined")
-                            Spacer()
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-
-                        if lines.isEmpty {
-                            VStack(spacing: 8) {
-                                Spacer()
-                                Text(String(localized: "No screening transcript was captured before you joined."))
-                                    .font(.subheadline)
+                        // Frozen Screening Transcript Area (occupies available space)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text(String(localized: "Before you joined"))
+                                    .font(.caption.weight(.semibold))
+                                    .textCase(.uppercase)
+                                    .tracking(0.6)
                                     .foregroundStyle(Color.hkInkSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 24)
-                                    .accessibilityIdentifier("incall.emptyTranscript")
+                                    .accessibilityIdentifier("incall.section.beforeJoined")
                                 Spacer()
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
-                            ScrollView {
-                                VStack(spacing: 10) {
-                                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                                        InCallFrozenTranscriptBubble(text: line)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 12)
+
+                            if lines.isEmpty {
+                                VStack(spacing: 8) {
+                                    Spacer()
+                                    Text(String(localized: "No screening transcript was captured before you joined."))
+                                        .font(.subheadline)
+                                        .foregroundStyle(Color.hkInkSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 24)
+                                        .accessibilityIdentifier("incall.emptyTranscript")
+                                    Spacer()
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                ScrollViewReader { proxy in
+                                    ScrollView {
+                                        VStack(spacing: 10) {
+                                            ForEach(Array(lines.enumerated()), id: \.offset) { idx, line in
+                                                InCallFrozenTranscriptBubble(text: line)
+                                                    .id(idx)
+                                            }
+                                        }
+                                        .scrollTargetLayout()
+                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 8)
+                                    }
+                                    .scrollPosition(id: $visibleTranscriptIndex, anchor: .top)
+                                    .onAppear {
+                                        if let saved = visibleTranscriptIndex, saved < lines.count {
+                                            proxy.scrollTo(saved, anchor: .top)
+                                        }
                                     }
                                 }
-                                .padding(.horizontal, 20)
-                                .padding(.vertical, 8)
                             }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } secondary: { isSplit in
+                    if isSplit {
+                        splitCallControlDeck
+                    } else {
+                        VStack(spacing: 0) {
+                            Divider()
+                                .background(Color.hkDivider)
 
-                    Divider()
-                        .background(Color.hkDivider)
-
-                    // Persistent Call Controls (Outside scroll)
-                    callControls
-                        .padding(.top, 16)
-                        .padding(.bottom, 32)
+                            // Persistent Call Controls (Outside scroll)
+                            callControls
+                                .padding(.top, 16)
+                                .padding(.bottom, 32)
+                        }
+                    }
                 }
             } else {
                 VStack {
@@ -144,6 +164,43 @@ struct InCallView: View {
     }
 
     // MARK: - Call Controls
+
+    /// Dedicated hands-free control surface shown on the lower/right panel when
+    /// iPhone Duo is propped in tabletop posture or unfolded wide.
+    private var splitCallControlDeck: some View {
+        GeometryReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    HStack(spacing: 8) {
+                        HKPulseDot(color: .hkGreen, size: 7)
+                        Text(String(localized: "Connected"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.hkGreen)
+                        Text("•")
+                            .foregroundStyle(Color.hkInkMuted)
+                        Text(formattedElapsed)
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color.hkInk)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.hkSurface, in: Capsule())
+
+                    callControls
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
+            }
+        }
+        .background(Color.white)
+        .overlay(alignment: .top) {
+            Divider()
+                .background(Color.hkDivider)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("incall.controlDeck")
+    }
 
     private var callControls: some View {
         VStack(spacing: 20) {
@@ -280,6 +337,7 @@ struct CallControlButton: View {
 }
 
 private struct InCallFrozenTranscriptBubble: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let text: String
 
     private var isKevin: Bool {
@@ -330,7 +388,13 @@ private struct InCallFrozenTranscriptBubble: View {
                         }
                     }
             }
-            .frame(maxWidth: 280, alignment: isKevin ? .trailing : .leading)
+            .frame(
+                maxWidth: DuoLayoutPolicy.transcriptBubbleMaxWidth(
+                    horizontalSizeClass: horizontalSizeClass,
+                    compactMaxWidth: DuoLayoutPolicy.compactInCallBubbleMaxWidth
+                ),
+                alignment: isKevin ? .trailing : .leading
+            )
 
             if !isKevin {
                 Spacer(minLength: 28)

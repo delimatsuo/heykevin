@@ -14,10 +14,13 @@ struct PaywallView: View {
     var onSubscribed: (@MainActor (CallAuthContext) async -> PaywallCompletionResult)? = nil
     /// Whether trial/grace users should see the non-purchase skip link.
     var showsTrialSkip: Bool = true
+    /// Set to false when PaywallView is already embedded inside an ancestor NavigationStack.
+    var embedInNavigationStack: Bool = true
 
     @EnvironmentObject var appState: AppState
     @ObservedObject private var subscriptionManager = SubscriptionManager.shared
     @Environment(\.dismiss) var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @StateObject private var coordinator = PaywallFlowCoordinator()
     @State private var isPromoEligible = false
@@ -46,158 +49,216 @@ struct PaywallView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Header
-                    headerSection
-                        .padding(.top, HKSpace.sm)
-
-                    // Trial status banner (if expired)
-                    if appState.subscriptionStatus == "expired" {
-                        expiredBanner
-                    }
-
-                    // Tier cards
-                    if subscriptionManager.isLoading {
-                        ProgressView(String(localized: "Loading plans..."))
-                            .padding(.vertical, 40)
-                    } else if eligibleProducts.isEmpty {
-                        VStack(spacing: 12) {
-                            Text(String(localized: "Could not load plans."))
-                                .foregroundStyle(.secondary)
-                            if let err = subscriptionManager.fetchError {
-                                Text(err)
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal)
-                            }
-                            Button(String(localized: "Try Again")) {
-                                Task { await loadData() }
-                            }
-                        }
-                        .padding(.vertical, 40)
-                    } else {
-                        ForEach(eligibleProducts, id: \.id) { product in
-                            TierCard(
-                                product: product,
-                                showFoundingMemberPromo: canShowFoundingMemberPromo,
-                                isSelected: resolvedSelectedProductID == product.id,
-                                onSelect: { selectedProductID = product.id }
-                            )
-                        }
-                    }
-
-                    // CTA Button
-                    if !eligibleProducts.isEmpty {
-                        purchaseButton
-                    }
-
-                    // Skip — only during active trial/grace period
-                    if canDismiss && showsTrialSkip && appState.subscriptionStatus == "trial" {
-                        Button(isOnboarding
-                               ? String(localized: "Maybe later")
-                               : String(localized: "Continue without subscribing")) {
-                            if isOnboarding {
-                                appState.isOnboarded = true
-                            }
-                            dismiss()
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .disabled(coordinator.isBusy)
-                    }
-
-                    // Cancel Forwarding
-                    cancelForwardingButton
-
-                    // Restore Purchases
-                    Button {
-                        Task {
-                            await coordinator.restorePurchases()
-                        }
-                    } label: {
-                        if coordinator.isRestoring {
-                            ProgressView().scaleEffect(0.8)
-                        } else {
-                            Text(String(localized: "Restore Purchases"))
-                        }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .disabled(coordinator.isBusy)
-
-                    if let msg = coordinator.restoreMessage {
-                        Text(msg)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-
-                    if let error = coordinator.purchaseError {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                    }
-
-                    // Legal footnote
-                    VStack(spacing: 6) {
-                        Text("All plans are auto-renewing monthly subscriptions. Eligible new subscribers may receive a 2-week free trial, and are not charged until it ends. Payment is charged to your Apple ID at the end of the free trial (or at confirmation of purchase if no trial applies). Subscriptions automatically renew unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings > Apple ID > Subscriptions.")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .multilineTextAlignment(.center)
-
-                        HStack(spacing: 16) {
-                            Link("Privacy Policy", destination: URL(string: "https://heykevin.one/privacy")!)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                            Link("Terms of Use", destination: URL(string: "https://heykevin.one/terms")!)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-                .padding()
+        if embedInNavigationStack {
+            NavigationStack {
+                paywallContent
             }
-            .background(Color.hkWarmCanvas.ignoresSafeArea())
-            .preferredColorScheme(.light)
-            .navigationTitle("Hey Kevin")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if canDismiss {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(String(localized: "Done")) {
-                            if isOnboarding {
-                                appState.isOnboarded = true
-                            }
-                            dismiss()
+        } else {
+            paywallContent
+        }
+    }
+
+    private var paywallContent: some View {
+        DuoSplitContainer(horizontalRatio: 0.45, verticalRatio: 0.45) { isSplit in
+            if isSplit {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        headerSection
+                            .padding(.top, HKSpace.sm)
+
+                        if appState.subscriptionStatus == "expired" {
+                            expiredBanner
                         }
-                        .foregroundStyle(Color.hkInk)
-                        .disabled(coordinator.isBusy)
+
+                        if !eligibleProducts.isEmpty {
+                            purchaseButton
+                        }
+
+                        secondaryPaywallActions
+                        legalFootnote
                     }
+                    .padding(20)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 24) {
+                        // Header
+                        headerSection
+                            .padding(.top, HKSpace.sm)
+
+                        // Trial status banner (if expired)
+                        if appState.subscriptionStatus == "expired" {
+                            expiredBanner
+                        }
+
+                        // Tier cards
+                        tierCardsSection
+
+                        // CTA Button
+                        if !eligibleProducts.isEmpty {
+                            purchaseButton
+                        }
+
+                        secondaryPaywallActions
+                        legalFootnote
+                    }
+                    .padding()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .task {
-                coordinator.configure(
-                    purpose: purpose,
-                    activationHandler: onSubscribed,
-                    onComplete: {
+        } secondary: { isSplit in
+            if isSplit {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        tierCardsSection
+                    }
+                    .padding(20)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.hkSurface.opacity(0.35))
+            } else {
+                EmptyView()
+            }
+        }
+        .background(Color.hkWarmCanvas.ignoresSafeArea())
+        .preferredColorScheme(.light)
+        .navigationTitle("Hey Kevin")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if canDismiss {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Done")) {
                         if isOnboarding {
                             appState.isOnboarded = true
                         }
                         dismiss()
                     }
-                )
-                await loadData()
+                    .foregroundStyle(Color.hkInk)
+                    .disabled(coordinator.isBusy)
+                }
             }
-            .interactiveDismissDisabled(!canDismiss || coordinator.isBusy)
         }
+        .task {
+            coordinator.configure(
+                purpose: purpose,
+                activationHandler: onSubscribed,
+                onComplete: {
+                    if isOnboarding {
+                        appState.isOnboarded = true
+                    }
+                    dismiss()
+                }
+            )
+            await loadData()
+        }
+        .interactiveDismissDisabled(!canDismiss || coordinator.isBusy)
     }
 
     // MARK: - Sections
+
+    @ViewBuilder
+    private var tierCardsSection: some View {
+        if subscriptionManager.isLoading {
+            ProgressView(String(localized: "Loading plans..."))
+                .padding(.vertical, 40)
+        } else if eligibleProducts.isEmpty {
+            VStack(spacing: 12) {
+                Text(String(localized: "Could not load plans."))
+                    .foregroundStyle(.secondary)
+                if let err = subscriptionManager.fetchError {
+                    Text(err)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+                Button(String(localized: "Try Again")) {
+                    Task { await loadData() }
+                }
+            }
+            .padding(.vertical, 40)
+        } else {
+            ForEach(eligibleProducts, id: \.id) { product in
+                TierCard(
+                    product: product,
+                    showFoundingMemberPromo: canShowFoundingMemberPromo,
+                    isSelected: resolvedSelectedProductID == product.id,
+                    onSelect: { selectedProductID = product.id }
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var secondaryPaywallActions: some View {
+        // Skip — only during active trial/grace period
+        if canDismiss && showsTrialSkip && appState.subscriptionStatus == "trial" {
+            Button(isOnboarding
+                   ? String(localized: "Maybe later")
+                   : String(localized: "Continue without subscribing")) {
+                if isOnboarding {
+                    appState.isOnboarded = true
+                }
+                dismiss()
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .disabled(coordinator.isBusy)
+        }
+
+        // Cancel Forwarding
+        cancelForwardingButton
+
+        // Restore Purchases
+        Button {
+            Task {
+                await coordinator.restorePurchases()
+            }
+        } label: {
+            if coordinator.isRestoring {
+                ProgressView().scaleEffect(0.8)
+            } else {
+                Text(String(localized: "Restore Purchases"))
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .disabled(coordinator.isBusy)
+
+        if let msg = coordinator.restoreMessage {
+            Text(msg)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+
+        if let error = coordinator.purchaseError {
+            Text(error)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var legalFootnote: some View {
+        VStack(spacing: 6) {
+            Text("All plans are auto-renewing monthly subscriptions. Eligible new subscribers may receive a 2-week free trial, and are not charged until it ends. Payment is charged to your Apple ID at the end of the free trial (or at confirmation of purchase if no trial applies). Subscriptions automatically renew unless cancelled at least 24 hours before the end of the current period. Manage or cancel in Settings > Apple ID > Subscriptions.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: 16) {
+                Link("Privacy Policy", destination: URL(string: "https://heykevin.one/privacy")!)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Link("Terms of Use", destination: URL(string: "https://heykevin.one/terms")!)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal)
+    }
 
     private var headerSection: some View {
         VStack(spacing: HKSpace.md) {

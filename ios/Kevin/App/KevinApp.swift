@@ -35,10 +35,16 @@ struct KevinApp: App {
         tabAppearance.configureWithOpaqueBackground()
         tabAppearance.backgroundColor = warmStone
         tabAppearance.shadowColor = UIColor(red: 0.098, green: 0.090, blue: 0.086, alpha: 0.08)
-        tabAppearance.stackedLayoutAppearance.selected.iconColor = charcoalInk
-        tabAppearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: charcoalInk]
-        tabAppearance.stackedLayoutAppearance.normal.iconColor = mutedStone
-        tabAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: mutedStone]
+        for itemAppearance in [
+            tabAppearance.stackedLayoutAppearance,
+            tabAppearance.inlineLayoutAppearance,
+            tabAppearance.compactInlineLayoutAppearance,
+        ] {
+            itemAppearance.selected.iconColor = charcoalInk
+            itemAppearance.selected.titleTextAttributes = [.foregroundColor: charcoalInk]
+            itemAppearance.normal.iconColor = mutedStone
+            itemAppearance.normal.titleTextAttributes = [.foregroundColor: mutedStone]
+        }
         UITabBar.appearance().standardAppearance = tabAppearance
         UITabBar.appearance().scrollEdgeAppearance = tabAppearance
         UITabBar.appearance().tintColor = charcoalInk

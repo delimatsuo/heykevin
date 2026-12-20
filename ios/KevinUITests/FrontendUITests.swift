@@ -36,6 +36,20 @@ final class FrontendUITests: XCTestCase {
         return app
     }
 
+    /// Resolves a root tab button on both standard iPhones (bottom `TabBar`) and
+    /// iPhone Duo's outer vertical side rail (where tabs live inside `Toolbar`).
+    private func tabButton(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        let inTabBar = app.tabBars.buttons[title]
+        if inTabBar.exists {
+            return inTabBar
+        }
+        let inToolbar = app.toolbars.buttons[title]
+        if inToolbar.exists {
+            return inToolbar
+        }
+        return app.buttons[title]
+    }
+
     enum ScrollDirection {
         case down
         case up
@@ -211,7 +225,7 @@ final class FrontendUITests: XCTestCase {
         accountDone.tap()
 
         // Verify Calls tab is still active and selected
-        let callsTab = app.tabBars.buttons["Calls"]
+        let callsTab = tabButton("Calls", in: app)
         XCTAssertTrue(callsTab.waitForExistence(timeout: 5))
         XCTAssertTrue(callsTab.isSelected, "Calls tab must remain selected after account dismissal")
 
@@ -219,7 +233,7 @@ final class FrontendUITests: XCTestCase {
         XCTAssertTrue(searchField.waitForExistence(timeout: 5), "Calls tab must remain active after account dismissal")
 
         // 2. Switch to Kevin tab
-        let kevinTab = app.tabBars.buttons["Kevin"]
+        let kevinTab = tabButton("Kevin", in: app)
         XCTAssertTrue(kevinTab.waitForExistence(timeout: 5))
         kevinTab.tap()
         XCTAssertTrue(kevinTab.isSelected, "Kevin tab must be selected after tap")
@@ -278,7 +292,7 @@ final class FrontendUITests: XCTestCase {
         let app = launchApp(scenario: "business-live")
 
         // 1. From Kevin tab, tap return to call
-        let kevinTab = app.tabBars.buttons["Kevin"]
+        let kevinTab = tabButton("Kevin", in: app)
         XCTAssertTrue(kevinTab.waitForExistence(timeout: 5))
         kevinTab.tap()
         XCTAssertTrue(kevinTab.isSelected)
@@ -382,7 +396,7 @@ final class FrontendUITests: XCTestCase {
         accountDone.tap()
 
         // 2. On Kevin tab, check Kevin sections
-        let kevinTab = app.tabBars.buttons["Kevin"]
+        let kevinTab = tabButton("Kevin", in: app)
         XCTAssertTrue(kevinTab.waitForExistence(timeout: 5))
         kevinTab.tap()
         XCTAssertTrue(kevinTab.isSelected)
@@ -406,7 +420,7 @@ final class FrontendUITests: XCTestCase {
 
     private func assertSyncContactsShown(scenario: String, file: StaticString = #filePath, line: UInt = #line) {
         let app = launchApp(scenario: scenario)
-        let kevinTab = app.tabBars.buttons["Kevin"]
+        let kevinTab = tabButton("Kevin", in: app)
         XCTAssertTrue(kevinTab.waitForExistence(timeout: 5), file: file, line: line)
         XCTAssertTrue(kevinTab.isSelected, "\(scenario) must open on the Kevin tab", file: file, line: line)
 

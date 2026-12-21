@@ -55,44 +55,46 @@ private struct ForcedUpdateView: View {
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
-            VStack(spacing: HKSpace.xl) {
-                Spacer()
+            DuoCenteredScrollContainer {
+                VStack(spacing: HKSpace.xl) {
+                    Spacer(minLength: HKSpace.md)
 
-                KevinMark(size: 84)
+                    KevinMark(size: 84)
 
-                VStack(spacing: HKSpace.md) {
-                    Text(String(localized: "Update required"))
-                        .font(.system(size: 30, weight: .bold))
-                        .tracking(-0.6)
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: HKSpace.md) {
+                        Text(String(localized: "Update required"))
+                            .font(.system(size: 30, weight: .bold))
+                            .tracking(-0.6)
+                            .multilineTextAlignment(.center)
 
-                    Text(messageText)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .padding(.horizontal, HKSpace.lg)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer()
-
-                VStack(spacing: HKSpace.xs) {
-                    Button {
-                        openStore()
-                    } label: {
-                        Text(String(localized: "Update on the App Store"))
+                        Text(messageText)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
+                            .padding(.horizontal, HKSpace.lg)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(HKDarkPrimaryButtonStyle())
 
-                    Text(String(localized: "Hey Kevin needs the latest version to keep working."))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                        .padding(.top, 4)
+                    Spacer(minLength: HKSpace.md)
+
+                    VStack(spacing: HKSpace.xs) {
+                        Button {
+                            openStore()
+                        } label: {
+                            Text(String(localized: "Update on the App Store"))
+                        }
+                        .buttonStyle(HKDarkPrimaryButtonStyle())
+
+                        Text(String(localized: "Hey Kevin needs the latest version to keep working."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 4)
+                    }
+                    .padding(.horizontal, HKSpace.lg)
                 }
-                .padding(.horizontal, HKSpace.lg)
+                .padding(.vertical, HKSpace.xl)
             }
-            .padding(.bottom, HKSpace.xl)
         }
         .interactiveDismissDisabled()
     }
@@ -118,49 +120,51 @@ private struct OptionalUpdateSheet: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: HKSpace.lg)
+        DuoCenteredScrollContainer {
+            VStack(spacing: 0) {
+                Spacer(minLength: HKSpace.lg)
 
-            KevinMark(size: 64)
-                .padding(.bottom, HKSpace.lg)
+                KevinMark(size: 64)
+                    .padding(.bottom, HKSpace.lg)
 
-            VStack(spacing: HKSpace.sm) {
-                Text(String(localized: "Update available"))
-                    .font(.system(size: 22, weight: .bold))
-                    .tracking(-0.3)
+                VStack(spacing: HKSpace.sm) {
+                    Text(String(localized: "Update available"))
+                        .font(.system(size: 22, weight: .bold))
+                        .tracking(-0.3)
 
-                Text(String(localized: "A newer version of Hey Kevin is on the App Store. The latest fixes and improvements are waiting."))
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .padding(.horizontal, HKSpace.xl)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer()
-
-            VStack(spacing: HKSpace.xs) {
-                Button {
-                    openStore()
-                    dismiss()
-                } label: {
-                    Text(String(localized: "Update now"))
-                }
-                .buttonStyle(HKDarkPrimaryButtonStyle())
-
-                Button {
-                    dismiss()
-                } label: {
-                    Text(String(localized: "Maybe later"))
+                    Text(String(localized: "A newer version of Hey Kevin is on the App Store. The latest fixes and improvements are waiting."))
                         .font(.system(size: 14))
                         .foregroundStyle(.secondary)
-                        .padding(.vertical, HKSpace.sm)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .padding(.horizontal, HKSpace.xl)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.plain)
+
+                Spacer(minLength: HKSpace.lg)
+
+                VStack(spacing: HKSpace.xs) {
+                    Button {
+                        openStore()
+                        dismiss()
+                    } label: {
+                        Text(String(localized: "Update now"))
+                    }
+                    .buttonStyle(HKDarkPrimaryButtonStyle())
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text(String(localized: "Maybe later"))
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, HKSpace.sm)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, HKSpace.lg)
+                .padding(.bottom, HKSpace.lg)
             }
-            .padding(.horizontal, HKSpace.lg)
-            .padding(.bottom, HKSpace.lg)
         }
     }
 

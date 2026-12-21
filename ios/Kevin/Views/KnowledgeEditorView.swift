@@ -24,6 +24,7 @@ private enum KnowledgeVoiceMode: String, CaseIterable, Identifiable {
 
 struct KnowledgeEditorView: View {
     @Environment(\.dismiss) var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject var appState: AppState
     @Binding var knowledgeText: String
     @StateObject private var saveCoordinator = KnowledgeSaveCoordinator()
@@ -71,123 +72,38 @@ San Jose, Santa Clara, Campbell
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Button {
-                        if isRecording {
-                            stopRecording()
-                        } else {
-                            startRecording()
+            DuoSplitContainer(horizontalRatio: 0.42, verticalRatio: 0.40) { isSplit in
+                if isSplit {
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 12) {
+                            voiceRecorderCard
+                            voiceModePicker
+                            knowledgeFeedbackSection
+                            knowledgeGuidanceFooter
                         }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: isRecording ? "stop.circle.fill" : "mic.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(isRecording ? Color.hkRed : Color.hkInk)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(isRecording ? String(localized: "Tap to stop") : String(localized: "Describe your business"))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Color.hkInk)
-                                Text(isRecording ? String(localized: "Recording...") : String(localized: "Talk and Kevin will learn"))
-                                    .font(.caption)
-                                    .foregroundStyle(Color.hkInkSecondary)
-                            }
-                        }
+                        .padding(.vertical, 8)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isFixtureMode)
-
-                    Spacer()
-
-                    if isTranscribing {
-                        ProgressView()
-                            .scaleEffect(0.8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    VStack(spacing: 0) {
+                        voiceRecorderCard
+                        voiceModePicker
                     }
                 }
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.white)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.hkDivider, lineWidth: 1)
-                )
-                .padding(.horizontal)
-                .padding(.top, 8)
+            } secondary: { isSplit in
+                VStack(spacing: 0) {
+                    if horizontalSizeClass == .regular && showKnowledgeDraft {
+                        inlineDraftReviewPane
+                    } else {
+                        knowledgeTextEditorPane
+                    }
 
-                Picker(String(localized: "Voice Update Mode"), selection: $voiceMode) {
-                    ForEach(KnowledgeVoiceMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                    if !isSplit {
+                        knowledgeFeedbackSection
+                        knowledgeGuidanceFooter
                     }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.top, 8)
-                .disabled(isFixtureMode)
-
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $knowledgeText)
-                        .font(.system(.subheadline, design: .monospaced))
-                        .foregroundStyle(Color.hkInk)
-                        .scrollContentBackground(.hidden)
-
-                    if knowledgeText.isEmpty {
-                        Text(placeholder)
-                            .font(.system(.subheadline, design: .monospaced))
-                            .foregroundStyle(Color.hkInkMuted)
-                            .padding(.top, 8)
-                            .padding(.leading, 5)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.white)
-                        .padding(.horizontal, 8)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.hkDivider, lineWidth: 1)
-                        .padding(.horizontal, 8)
-                )
-                .padding(.top, 8)
-
-                if let errorMessage = saveCoordinator.errorMessage {
-                    Text(errorMessage)
-                        .font(.callout)
-                        .foregroundStyle(Color.hkRed)
-                        .padding(.horizontal)
-                        .accessibilityIdentifier("knowledgeSaveError")
-                }
-
-                if !knowledgeLengthWarning.isEmpty {
-                    Text(knowledgeLengthWarning)
-                        .font(.caption)
-                        .foregroundStyle(Color.hkOrange)
-                        .padding(.horizontal)
-                        .padding(.top, 4)
-                }
-
-                Text(String(localized: "Type your services, or tap the mic to describe them by voice. Kevin uses this to answer caller questions."))
-                    .font(.caption)
-                    .foregroundStyle(Color.hkInkMuted)
-                    .padding(.horizontal)
-                    .padding(.top, 4)
-                    .padding(.bottom, 8)
-
-                if !knowledgeText.isEmpty {
-                    Button(role: .destructive) {
-                        showClearKnowledge = true
-                    } label: {
-                        Label(String(localized: "Clear Business Knowledge"), systemImage: "trash")
-                    }
-                    .font(.subheadline)
-                    .padding(.bottom, 12)
-                    .disabled(isFixtureMode)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .disabled(saveCoordinator.isSaving)
             .background(Color.hkWarmCanvas.ignoresSafeArea())
@@ -225,7 +141,13 @@ San Jose, Santa Clara, Campbell
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.hkGreen)
-                    .disabled(saveCoordinator.isSaving || isRecording || isTranscribing || isFixtureMode)
+                    .disabled(!Self.canSave(
+                        isSaving: saveCoordinator.isSaving,
+                        isRecording: isRecording,
+                        isTranscribing: isTranscribing,
+                        hasPendingDraft: showKnowledgeDraft,
+                        isFixtureMode: isFixtureMode
+                    ))
                 }
             }
             .confirmationDialog(
@@ -240,7 +162,7 @@ San Jose, Santa Clara, Campbell
             } message: {
                 Text(String(localized: "This clears the knowledge Kevin uses to answer business questions. It is not saved until you tap Save."))
             }
-            .sheet(isPresented: $showKnowledgeDraft) {
+            .sheet(isPresented: compactDraftSheetBinding) {
                 NavigationStack {
                     TextEditor(text: $pendingKnowledge)
                         .font(.system(.subheadline, design: .monospaced))
@@ -268,6 +190,191 @@ San Jose, Santa Clara, Campbell
                         }
                 }
             }
+        }
+    }
+
+    private var compactDraftSheetBinding: Binding<Bool> {
+        Binding(
+            get: { horizontalSizeClass != .regular && showKnowledgeDraft },
+            set: { newValue in
+                if !newValue && horizontalSizeClass != .regular {
+                    showKnowledgeDraft = false
+                }
+            }
+        )
+    }
+
+    private var voiceRecorderCard: some View {
+        HStack(spacing: 12) {
+            Button {
+                if isRecording {
+                    stopRecording()
+                } else {
+                    startRecording()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(isRecording ? Color.hkRed : Color.hkInk)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isRecording ? String(localized: "Tap to stop") : String(localized: "Describe your business"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.hkInk)
+                        Text(isRecording ? String(localized: "Recording...") : String(localized: "Talk and Kevin will learn"))
+                            .font(.caption)
+                            .foregroundStyle(Color.hkInkSecondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(isFixtureMode || showKnowledgeDraft)
+
+            Spacer()
+
+            if isTranscribing {
+                ProgressView()
+                    .scaleEffect(0.8)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.hkDivider, lineWidth: 1)
+        )
+        .padding(.horizontal)
+        .padding(.top, 8)
+    }
+
+    private var voiceModePicker: some View {
+        Picker(String(localized: "Voice Update Mode"), selection: $voiceMode) {
+            ForEach(KnowledgeVoiceMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .disabled(isFixtureMode || showKnowledgeDraft)
+    }
+
+    private var knowledgeTextEditorPane: some View {
+        ZStack(alignment: .topLeading) {
+            TextEditor(text: $knowledgeText)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundStyle(Color.hkInk)
+                .scrollContentBackground(.hidden)
+
+            if knowledgeText.isEmpty {
+                Text(placeholder)
+                    .font(.system(.subheadline, design: .monospaced))
+                    .foregroundStyle(Color.hkInkMuted)
+                    .padding(.top, 8)
+                    .padding(.leading, 5)
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white)
+                .padding(.horizontal, 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.hkDivider, lineWidth: 1)
+                .padding(.horizontal, 8)
+        )
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
+    private var inlineDraftReviewPane: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Label(String(localized: "Review Voice Draft"), systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.hkGreen)
+                Spacer()
+                Button(String(localized: "Discard")) {
+                    showKnowledgeDraft = false
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.hkInkSecondary)
+
+                Button(String(localized: "Apply")) {
+                    knowledgeText = pendingKnowledge
+                    showKnowledgeDraft = false
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.hkGreen)
+                .disabled(pendingKnowledge.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+
+            TextEditor(text: $pendingKnowledge)
+                .font(.system(.subheadline, design: .monospaced))
+                .foregroundStyle(Color.hkInk)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.white)
+                        .padding(.horizontal, 8)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.hkGreen.opacity(0.45), lineWidth: 1.5)
+                        .padding(.horizontal, 8)
+                )
+                .padding(.bottom, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var knowledgeFeedbackSection: some View {
+        if let errorMessage = saveCoordinator.errorMessage {
+            Text(errorMessage)
+                .font(.callout)
+                .foregroundStyle(Color.hkRed)
+                .padding(.horizontal)
+                .accessibilityIdentifier("knowledgeSaveError")
+        }
+
+        if !knowledgeLengthWarning.isEmpty {
+            Text(knowledgeLengthWarning)
+                .font(.caption)
+                .foregroundStyle(Color.hkOrange)
+                .padding(.horizontal)
+                .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private var knowledgeGuidanceFooter: some View {
+        Text(String(localized: "Type your services, or tap the mic to describe them by voice. Kevin uses this to answer caller questions."))
+            .font(.caption)
+            .foregroundStyle(Color.hkInkMuted)
+            .padding(.horizontal)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+
+        if !knowledgeText.isEmpty {
+            Button(role: .destructive) {
+                showClearKnowledge = true
+            } label: {
+                Label(String(localized: "Clear Business Knowledge"), systemImage: "trash")
+            }
+            .font(.subheadline)
+            .padding(.bottom, 12)
+            .disabled(isFixtureMode || showKnowledgeDraft)
         }
     }
 
@@ -363,8 +470,25 @@ San Jose, Santa Clara, Campbell
         }
     }
 
+    static func canSave(
+        isSaving: Bool,
+        isRecording: Bool,
+        isTranscribing: Bool,
+        hasPendingDraft: Bool,
+        isFixtureMode: Bool
+    ) -> Bool {
+        !isSaving && !isRecording && !isTranscribing && !hasPendingDraft && !isFixtureMode
+    }
+
     private func saveKnowledge() async {
-        guard let auth = editorAuth, !isRecording, !isTranscribing, !isFixtureMode else { return }
+        guard let auth = editorAuth,
+              Self.canSave(
+                  isSaving: saveCoordinator.isSaving,
+                  isRecording: isRecording,
+                  isTranscribing: isTranscribing,
+                  hasPendingDraft: showKnowledgeDraft,
+                  isFixtureMode: isFixtureMode
+              ) else { return }
         let saved = await saveCoordinator.save(
             knowledge: knowledgeText,
             auth: auth,

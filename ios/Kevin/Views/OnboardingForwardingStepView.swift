@@ -76,7 +76,8 @@ struct OnboardingForwardingStepView: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
+        DuoCenteredScrollContainer {
+            VStack(spacing: 20) {
             Text(String(localized: "Set Up Call Forwarding"))
                 .font(.title.bold())
 
@@ -224,6 +225,8 @@ struct OnboardingForwardingStepView: View {
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 8)
         }
     }
 }

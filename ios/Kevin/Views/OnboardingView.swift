@@ -203,7 +203,7 @@ struct OnboardingView: View {
                         doneStep
                     }
                 }
-                .padding()
+                .padding(step == .done ? 0 : 16)
             }
         }
         .preferredColorScheme(.light)
@@ -233,72 +233,74 @@ struct OnboardingView: View {
     // MARK: - Welcome
 
     private var welcomeStep: some View {
-        VStack(spacing: 0) {
-            Spacer()
+        DuoCenteredScrollContainer {
+            VStack(spacing: HKSpace.lg) {
+                Spacer(minLength: HKSpace.md)
 
-            KevinMark(size: 96)
-                .padding(.bottom, HKSpace.xxl)
+                KevinMark(size: 96)
+                    .padding(.bottom, HKSpace.sm)
 
-            VStack(spacing: HKSpace.md) {
-                (Text(String(localized: "Hey, I'm "))
-                    + Text("Kevin").foregroundColor(.hkBlue)
-                    + Text("."))
-                    .font(.system(size: 34, weight: .bold))
-                    .tracking(-0.7)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
+                VStack(spacing: HKSpace.md) {
+                    (Text(String(localized: "Hey, I'm "))
+                        + Text("Kevin").foregroundColor(.hkBlue)
+                        + Text("."))
+                        .font(.system(size: 34, weight: .bold))
+                        .tracking(-0.7)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
 
-                Text(String(localized: "I answer your calls, screen them in real time, and text you who's calling and why."))
-                    .font(.system(size: 16))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .padding(.horizontal, HKSpace.md)
-            }
-
-            Spacer()
-
-            VStack(alignment: .leading, spacing: HKSpace.md) {
-                welcomeFeature(
-                    icon: "waveform",
-                    title: String(localized: "Live transcripts as the call happens"),
-                    sub: String(localized: "Read who's calling and why before you decide to pick up.")
-                )
-                welcomeFeature(
-                    icon: "shield.lefthalf.filled",
-                    title: String(localized: "Spam stops at Kevin"),
-                    sub: String(localized: "Calls you miss go to Kevin, not your voicemail. Block a number once and it's rejected from then on.")
-                )
-                welcomeFeature(
-                    icon: "person.crop.circle.badge.checkmark",
-                    title: String(localized: "Contacts ring through"),
-                    sub: String(localized: "People you know skip Kevin and reach you directly.")
-                )
-            }
-            .padding(.horizontal, HKSpace.sm)
-
-            Spacer()
-
-            VStack(spacing: HKSpace.sm) {
-                Button {
-                    beginNewSignup()
-                } label: {
-                    Text(String(localized: "Get started"))
-                }
-                .buttonStyle(HKDarkPrimaryButtonStyle())
-
-                Button {
-                    step = .signIn
-                } label: {
-                    Text(String(localized: "Already a member? Sign in"))
-                        .font(.system(size: 14))
+                    Text(String(localized: "I answer your calls, screen them in real time, and text you who's calling and why."))
+                        .font(.system(size: 16))
                         .foregroundStyle(.secondary)
-                        .padding(.vertical, 8)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(3)
+                        .padding(.horizontal, HKSpace.md)
                 }
-                .buttonStyle(.plain)
+
+                Spacer(minLength: HKSpace.md)
+
+                VStack(alignment: .leading, spacing: HKSpace.md) {
+                    welcomeFeature(
+                        icon: "waveform",
+                        title: String(localized: "Live transcripts as the call happens"),
+                        sub: String(localized: "Read who's calling and why before you decide to pick up.")
+                    )
+                    welcomeFeature(
+                        icon: "shield.lefthalf.filled",
+                        title: String(localized: "Spam stops at Kevin"),
+                        sub: String(localized: "Calls you miss go to Kevin, not your voicemail. Block a number once and it's rejected from then on.")
+                    )
+                    welcomeFeature(
+                        icon: "person.crop.circle.badge.checkmark",
+                        title: String(localized: "Contacts ring through"),
+                        sub: String(localized: "People you know skip Kevin and reach you directly.")
+                    )
+                }
+                .padding(.horizontal, HKSpace.sm)
+
+                Spacer(minLength: HKSpace.md)
+
+                VStack(spacing: HKSpace.sm) {
+                    Button {
+                        beginNewSignup()
+                    } label: {
+                        Text(String(localized: "Get started"))
+                    }
+                    .buttonStyle(HKDarkPrimaryButtonStyle())
+
+                    Button {
+                        step = .signIn
+                    } label: {
+                        Text(String(localized: "Already a member? Sign in"))
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+            .padding(.bottom, HKSpace.sm)
         }
-        .padding(.bottom, HKSpace.sm)
     }
 
     @ViewBuilder
@@ -463,14 +465,16 @@ struct OnboardingView: View {
     }
 
     private var marketAvailabilityStep: some View {
-        VStack(spacing: HKSpace.lg) {
-            Spacer()
+        DuoCenteredScrollContainer {
+            VStack(spacing: HKSpace.lg) {
+                Spacer(minLength: HKSpace.md)
 
-            KevinMark(size: 64)
+                KevinMark(size: 64)
 
-            marketAvailabilityContent
+                marketAvailabilityContent
 
-            Spacer()
+                Spacer(minLength: HKSpace.md)
+            }
         }
     }
 
@@ -575,192 +579,196 @@ struct OnboardingView: View {
     // MARK: - Sign In with Apple
 
     private var signInStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        DuoCenteredScrollContainer {
+            VStack(spacing: 24) {
+                Spacer(minLength: HKSpace.md)
 
-            if isRecoveryMode {
-                KevinMark(size: 64)
-                    .padding(.bottom, 8)
+                if isRecoveryMode {
+                    KevinMark(size: 64)
+                        .padding(.bottom, 8)
 
-                Text(String(localized: "Reconnect Your Account"))
-                    .font(.title.bold())
-                    .multilineTextAlignment(.center)
+                    Text(String(localized: "Reconnect Your Account"))
+                        .font(.title.bold())
+                        .multilineTextAlignment(.center)
 
-                Text(String(localized: "Sign in with Apple to reconnect your Kevin number and restore your account."))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            } else {
-                Text(String(localized: "Sign In"))
-                    .font(.title.bold())
+                    Text(String(localized: "Sign in with Apple to reconnect your Kevin number and restore your account."))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                } else {
+                    Text(String(localized: "Sign In"))
+                        .font(.title.bold())
 
-                Text(String(localized: "Create your account to get started."))
-                    .foregroundStyle(.secondary)
-            }
-
-            SignInWithAppleButton(isRecoveryMode ? .signIn : .signUp) { request in
-                request.requestedScopes = [.fullName, .email]
-            } onCompletion: { result in
-                handleSignIn(result)
-            }
-            .signInWithAppleButtonStyle(.black)
-            .frame(height: 50)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .disabled(isLoading || (!isRecoveryMode && !acceptedTerms))
-            .opacity((isLoading || (!isRecoveryMode && !acceptedTerms)) ? 0.5 : 1.0)
-
-            if !isRecoveryMode {
-                // Terms acceptance
-                HStack(alignment: .top, spacing: 10) {
-                    Button {
-                        acceptedTerms.toggle()
-                    } label: {
-                        Image(systemName: acceptedTerms ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(acceptedTerms ? .blue : .secondary)
-                            .font(.title3)
-                    }
-
-                    Text(String(localized: "I agree to the ")) +
-                    Text("[\(String(localized: "Terms of Service"))](https://heykevin.one/terms)")
-                        .foregroundColor(.blue) +
-                    Text(String(localized: " and ")) +
-                    Text("[\(String(localized: "Privacy Policy"))](https://heykevin.one/privacy)")
-                        .foregroundColor(.blue)
+                    Text(String(localized: "Create your account to get started."))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
 
-            if isLoading {
-                ProgressView()
-                    .padding(.top, 8)
-            }
+                SignInWithAppleButton(isRecoveryMode ? .signIn : .signUp) { request in
+                    request.requestedScopes = [.fullName, .email]
+                } onCompletion: { result in
+                    handleSignIn(result)
+                }
+                .signInWithAppleButtonStyle(.black)
+                .frame(height: 50)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .disabled(isLoading || (!isRecoveryMode && !acceptedTerms))
+                .opacity((isLoading || (!isRecoveryMode && !acceptedTerms)) ? 0.5 : 1.0)
 
-            if !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
+                if !isRecoveryMode {
+                    // Terms acceptance
+                    HStack(alignment: .top, spacing: 10) {
+                        Button {
+                            acceptedTerms.toggle()
+                        } label: {
+                            Image(systemName: acceptedTerms ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(acceptedTerms ? .blue : .secondary)
+                                .font(.title3)
+                        }
+
+                        Text(String(localized: "I agree to the ")) +
+                        Text("[\(String(localized: "Terms of Service"))](https://heykevin.one/terms)")
+                            .foregroundColor(.blue) +
+                        Text(String(localized: " and ")) +
+                        Text("[\(String(localized: "Privacy Policy"))](https://heykevin.one/privacy)")
+                            .foregroundColor(.blue)
+                    }
                     .font(.caption)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            }
+                    .foregroundStyle(.secondary)
+                }
 
-            Spacer()
+                if isLoading {
+                    ProgressView()
+                        .padding(.top, 8)
+                }
+
+                if !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+
+                Spacer(minLength: HKSpace.md)
+            }
         }
     }
 
     // MARK: - Phone Entry
 
     private var phoneEntryStep: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        DuoCenteredScrollContainer {
+            VStack(spacing: 20) {
+                Spacer(minLength: HKSpace.md)
 
-            Text(String(localized: "Your Phone Number"))
-                .font(.title.bold())
+                Text(String(localized: "Your Phone Number"))
+                    .font(.title.bold())
 
-            Text(String(localized: "Kevin needs your number to identify your account across devices."))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(SignupCountry.supported) { country in
-                        Button {
-                            guard selectedCountryCode != country.code else { return }
-                            errorMessage = ""
-                            marketAdmissionDestination = .phoneEntry
-                            countrySelectionReturnDestination = .phoneEntry
-                            checkMarketAvailability(for: country.code)
-                        } label: {
-                            Text("\(country.flagEmoji) \(country.localizedName()) (\(country.dialingPrefix))")
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        let currentCountry = SignupCountry.forCode(selectedCountryCode) ?? SignupCountry.supported[0]
-                        Text(currentCountry.flagEmoji)
-                            .font(.title3)
-                        Text(currentCountry.dialingPrefix)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.primary)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color(.systemGray4), lineWidth: 1)
-                    )
-                }
-
-                TextField(
-                    SignupCountry.forCode(selectedCountryCode)?.placeholder ?? "(650) 555-1234",
-                    text: $phoneNumber
-                )
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.telephoneNumber)
-                .keyboardType(.phonePad)
-                .font(.title3)
-                .padding(.vertical, 4)
-            }
-            .padding(.horizontal)
-
-            // Carrier-required SMS consent disclosure. US A2P 10DLC review needs a
-            // verifiable opt-in: the recipient must be shown who is texting them,
-            // what for, how often, that rates apply, and how to stop — at the point
-            // they hand over the number. Its absence is why the first campaign
-            // registration was rejected (error 30909, unverifiable Call to Action).
-            // Wording here must stay in sync with the registered campaign's
-            // message flow and with heykevin.one/terms.
-            VStack(spacing: 8) {
-                Text(String(localized: "By continuing you agree to receive service text messages from Hey Kevin at this number — call summaries, voicemail alerts, and account notices. Message frequency varies with your call volume. Message and data rates may apply. Reply STOP to cancel, HELP for help."))
-                    .font(.caption)
+                Text(String(localized: "Kevin needs your number to identify your account across devices."))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 
-                HStack(spacing: 12) {
-                    Link(String(localized: "Terms"), destination: URL(string: "https://heykevin.one/terms")!)
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(SignupCountry.supported) { country in
+                            Button {
+                                guard selectedCountryCode != country.code else { return }
+                                errorMessage = ""
+                                marketAdmissionDestination = .phoneEntry
+                                countrySelectionReturnDestination = .phoneEntry
+                                checkMarketAvailability(for: country.code)
+                            } label: {
+                                Text("\(country.flagEmoji) \(country.localizedName()) (\(country.dialingPrefix))")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            let currentCountry = SignupCountry.forCode(selectedCountryCode) ?? SignupCountry.supported[0]
+                            Text(currentCountry.flagEmoji)
+                                .font(.title3)
+                            Text(currentCountry.dialingPrefix)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Image(systemName: "chevron.down")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color(.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color(.systemGray4), lineWidth: 1)
+                        )
+                    }
+
+                    TextField(
+                        SignupCountry.forCode(selectedCountryCode)?.placeholder ?? "(650) 555-1234",
+                        text: $phoneNumber
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .textContentType(.telephoneNumber)
+                    .keyboardType(.phonePad)
+                    .font(.title3)
+                    .padding(.vertical, 4)
+                }
+                .padding(.horizontal)
+
+                // Carrier-required SMS consent disclosure. US A2P 10DLC review needs a
+                // verifiable opt-in: the recipient must be shown who is texting them,
+                // what for, how often, that rates apply, and how to stop — at the point
+                // they hand over the number. Its absence is why the first campaign
+                // registration was rejected (error 30909, unverifiable Call to Action).
+                // Wording here must stay in sync with the registered campaign's
+                // message flow and with heykevin.one/terms.
+                VStack(spacing: 8) {
+                    Text(String(localized: "By continuing you agree to receive service text messages from Hey Kevin at this number — call summaries, voicemail alerts, and account notices. Message frequency varies with your call volume. Message and data rates may apply. Reply STOP to cancel, HELP for help."))
                         .font(.caption)
-                    Link(String(localized: "Privacy Policy"), destination: URL(string: "https://heykevin.one/privacy")!)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    HStack(spacing: 12) {
+                        Link(String(localized: "Terms"), destination: URL(string: "https://heykevin.one/terms")!)
+                            .font(.caption)
+                        Link(String(localized: "Privacy Policy"), destination: URL(string: "https://heykevin.one/privacy")!)
+                            .font(.caption)
+                    }
+                }
+                .padding(.horizontal)
+
+                Spacer(minLength: HKSpace.md)
+
+                Button {
+                    isLoading = true
+                    errorMessage = ""
+                    Task {
+                        await restoreOrContinue()
+                        isLoading = false
+                    }
+                } label: {
+                    if isLoading {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                    } else {
+                        Text(String(localized: "Continue"))
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!SignupPhone.validate(phoneNumber, countryCode: selectedCountryCode).isValid || isLoading)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                if !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
                         .font(.caption)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
                 }
-            }
-            .padding(.horizontal)
-
-            Spacer()
-
-            Button {
-                isLoading = true
-                errorMessage = ""
-                Task {
-                    await restoreOrContinue()
-                    isLoading = false
-                }
-            } label: {
-                if isLoading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                } else {
-                    Text(String(localized: "Continue"))
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!SignupPhone.validate(phoneNumber, countryCode: selectedCountryCode).isValid || isLoading)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-
-            if !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
             }
         }
     }
@@ -786,7 +794,6 @@ struct OnboardingView: View {
     private var modeSelectStep: some View {
         ZStack {
             himsAmbientCanvas(for: 1)
-                .padding(-24)
 
             VStack(alignment: .leading, spacing: 18) {
                 ScrollView(showsIndicators: false) {
@@ -1076,7 +1083,6 @@ struct OnboardingView: View {
     private var personalInfoStep: some View {
         ZStack {
             himsAmbientCanvas(for: 2)
-                .padding(-24)
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -1096,53 +1102,53 @@ struct OnboardingView: View {
                     Spacer()
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(String(localized: "STEP 02 / PERSONAL ASSISTANT"))
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .tracking(0.7)
-                        .foregroundStyle(Color(red: 0.54, green: 0.52, blue: 0.49))
-
-                    Text(String(localized: "What name should Kevin use when greeting callers?"))
-                        .font(.system(size: 26, weight: .bold))
-                        .tracking(-0.6)
-                        .foregroundStyle(Color(red: 0.098, green: 0.090, blue: 0.086))
-
-                    Text(String(localized: "Kevin will introduce himself as your personal assistant and ask who's calling and why."))
-                        .font(.system(size: 14.5))
-                        .foregroundStyle(Color(red: 0.34, green: 0.32, blue: 0.31))
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(String(localized: "YOUR FIRST NAME"))
-                            .font(.system(size: 11, weight: .semibold))
-                            .tracking(0.5)
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(String(localized: "STEP 02 / PERSONAL ASSISTANT"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .tracking(0.7)
                             .foregroundStyle(Color(red: 0.54, green: 0.52, blue: 0.49))
-                        TextField(String(localized: "e.g. Deli"), text: $ownerName)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.098, green: 0.090, blue: 0.086))
-                            .textContentType(.name)
-                            .focused($focusedField, equals: .personalOwnerName)
-                    }
-                    .padding(16)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        focusedField = .personalOwnerName
-                    }
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color.white)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(
-                                        focusedField == .personalOwnerName
-                                            ? Color(red: 0.098, green: 0.090, blue: 0.086)
-                                            : Color.black.opacity(0.09),
-                                        lineWidth: 1.5
-                                    )
-                            )
-                    )
-                }
 
-                Spacer()
+                        Text(String(localized: "What name should Kevin use when greeting callers?"))
+                            .font(.system(size: 26, weight: .bold))
+                            .tracking(-0.6)
+                            .foregroundStyle(Color(red: 0.098, green: 0.090, blue: 0.086))
+
+                        Text(String(localized: "Kevin will introduce himself as your personal assistant and ask who's calling and why."))
+                            .font(.system(size: 14.5))
+                            .foregroundStyle(Color(red: 0.34, green: 0.32, blue: 0.31))
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(String(localized: "YOUR FIRST NAME"))
+                                .font(.system(size: 11, weight: .semibold))
+                                .tracking(0.5)
+                                .foregroundStyle(Color(red: 0.54, green: 0.52, blue: 0.49))
+                            TextField(String(localized: "e.g. Deli"), text: $ownerName)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color(red: 0.098, green: 0.090, blue: 0.086))
+                                .textContentType(.name)
+                                .focused($focusedField, equals: .personalOwnerName)
+                        }
+                        .padding(16)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            focusedField = .personalOwnerName
+                        }
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.white)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(
+                                            focusedField == .personalOwnerName
+                                                ? Color(red: 0.098, green: 0.090, blue: 0.086)
+                                                : Color.black.opacity(0.09),
+                                            lineWidth: 1.5
+                                        )
+                                )
+                        )
+                    }
+                }
 
                 Button {
                     focusedField = nil
@@ -1252,7 +1258,6 @@ struct OnboardingView: View {
         let ink = Color(red: 0.098, green: 0.090, blue: 0.086)
         return ZStack {
             himsAmbientCanvas(for: currentHimsStepIndex)
-                .padding(-24)
 
             VStack(alignment: .leading, spacing: 18) {
                 himsProgressHeader(
@@ -1537,7 +1542,6 @@ struct OnboardingView: View {
     private var businessServicesStep: some View {
         ZStack {
             himsAmbientCanvas(for: currentHimsStepIndex)
-                .padding(-24)
 
             VStack(alignment: .leading, spacing: 14) {
                 himsProgressHeader(
@@ -2145,62 +2149,64 @@ struct OnboardingView: View {
     // MARK: - Provisioning
 
     private var provisioningStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        DuoCenteredScrollContainer {
+            VStack(spacing: 24) {
+                Spacer(minLength: HKSpace.md)
 
-            ProgressView()
-                .scaleEffect(1.5)
+                ProgressView()
+                    .scaleEffect(1.5)
 
-            Text(String(localized: "Setting up your Kevin number..."))
-                .font(.title3)
+                Text(String(localized: "Setting up your Kevin number..."))
+                    .font(.title3)
 
-            Text(String(localized: "This takes a few seconds."))
-                .foregroundStyle(.secondary)
+                Text(String(localized: "This takes a few seconds."))
+                    .foregroundStyle(.secondary)
 
-            if !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
+                if !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .font(.caption)
 
-                if RegulatoryAddress.needsAddressCapture(errorMessage: errorMessage) {
-                    VStack(spacing: 12) {
-                        TextField(String(localized: "Business Address"), text: $regulatoryAddress)
-                            .textFieldStyle(.roundedBorder)
-                            .textContentType(.fullStreetAddress)
+                    if RegulatoryAddress.needsAddressCapture(errorMessage: errorMessage) {
+                        VStack(spacing: 12) {
+                            TextField(String(localized: "Business Address"), text: $regulatoryAddress)
+                                .textFieldStyle(.roundedBorder)
+                                .textContentType(.fullStreetAddress)
 
-                        TextField(String(localized: "City"), text: $regulatoryCity)
-                            .textFieldStyle(.roundedBorder)
-                            .textContentType(.addressCity)
+                            TextField(String(localized: "City"), text: $regulatoryCity)
+                                .textFieldStyle(.roundedBorder)
+                                .textContentType(.addressCity)
 
-                        if !regulatoryAddressError.isEmpty {
-                            Text(regulatoryAddressError)
-                                .foregroundStyle(.red)
-                                .font(.caption)
+                            if !regulatoryAddressError.isEmpty {
+                                Text(regulatoryAddressError)
+                                    .foregroundStyle(.red)
+                                    .font(.caption)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    Button(String(localized: "Try Again")) {
+                        if RegulatoryAddress.needsAddressCapture(errorMessage: errorMessage) {
+                            Task { await retryProvisioningWithAddress() }
+                        } else {
+                            errorMessage = ""
+                            Task { await provision(mode: selectedMode) }
                         }
                     }
-                    .padding(.vertical, 4)
-                }
 
-                Button(String(localized: "Try Again")) {
-                    if RegulatoryAddress.needsAddressCapture(errorMessage: errorMessage) {
-                        Task { await retryProvisioningWithAddress() }
-                    } else {
+                    Button(String(localized: "Start Over")) {
+                        signupContinuation = nil
+                        explicitOnboardingContactConsent = false
+                        step = .welcome
                         errorMessage = ""
-                        Task { await provision(mode: selectedMode) }
                     }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
 
-                Button(String(localized: "Start Over")) {
-                    signupContinuation = nil
-                    explicitOnboardingContactConsent = false
-                    step = .welcome
-                    errorMessage = ""
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                Spacer(minLength: HKSpace.md)
             }
-
-            Spacer()
         }
     }
 
@@ -2248,7 +2254,8 @@ struct OnboardingView: View {
                     await activateBusinessAfterPurchase(authContext: authContext) {
                         appState.isOnboarded = true
                     }
-                }
+                },
+                embedInNavigationStack: false
             )
             .environmentObject(appState)
         } else {
@@ -2256,7 +2263,8 @@ struct OnboardingView: View {
                 purpose: .allPlans,
                 canDismiss: false,
                 isOnboarding: true,
-                preferredProductID: PaywallPolicy.personalProductID
+                preferredProductID: PaywallPolicy.personalProductID,
+                embedInNavigationStack: false
             )
             .environmentObject(appState)
         }

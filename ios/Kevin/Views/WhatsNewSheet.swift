@@ -33,69 +33,71 @@ struct WhatsNewSheet: View {
     let needsCalendar: Bool
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer(minLength: 8)
+        DuoCenteredScrollContainer {
+            VStack(spacing: 24) {
+                Spacer(minLength: 8)
 
-            Image(systemName: "calendar.badge.checkmark")
-                .font(.system(size: 52))
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
+                Image(systemName: "calendar.badge.checkmark")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
 
-            VStack(spacing: 12) {
-                Text(String(localized: "Kevin can now book appointments"))
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 12) {
+                    Text(String(localized: "Kevin can now book appointments"))
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
 
-                Text(String(localized: "When a caller asks for a time, Kevin takes down the request. You review it in Recents and tap Confirm — Kevin adds it to your Google Calendar and texts the caller to confirm."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                    Text(String(localized: "When a caller asks for a time, Kevin takes down the request. You review it in Recents and tap Confirm — Kevin adds it to your Google Calendar and texts the caller to confirm."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
 
-                Text(String(localized: "Kevin never books anything without your tap."))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.horizontal, 8)
+                    Text(String(localized: "Kevin never books anything without your tap."))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 8)
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
-            VStack(spacing: 12) {
-                if needsCalendar {
-                    Button {
-                        markSeen()
-                        appState.selectedTab = .settings
-                        dismiss()
-                    } label: {
-                        Text(String(localized: "Connect Google Calendar"))
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                VStack(spacing: 12) {
+                    if needsCalendar {
+                        Button {
+                            markSeen()
+                            appState.selectedTab = .settings
+                            dismiss()
+                        } label: {
+                            Text(String(localized: "Connect Google Calendar"))
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button {
+                            markSeen()
+                            dismiss()
+                        } label: {
+                            Text(String(localized: "Not now"))
+                                .font(.subheadline)
+                        }
+                    } else {
+                        Button {
+                            markSeen()
+                            dismiss()
+                        } label: {
+                            Text(String(localized: "Got it"))
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(.borderedProminent)
-
-                    Button {
-                        markSeen()
-                        dismiss()
-                    } label: {
-                        Text(String(localized: "Not now"))
-                            .font(.subheadline)
-                    }
-                } else {
-                    Button {
-                        markSeen()
-                        dismiss()
-                    } label: {
-                        Text(String(localized: "Got it"))
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.borderedProminent)
                 }
             }
+            .padding(24)
         }
-        .padding(24)
         .presentationDetents([.medium, .large])
         // Dismissing by swipe still counts as seen. Re-showing an announcement
         // someone swiped away reads as a bug, not a reminder.

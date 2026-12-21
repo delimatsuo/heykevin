@@ -75,6 +75,36 @@ final class DuoAdaptiveLayoutTests: XCTestCase {
         )
     }
 
+    func testKnowledgeEditorBlocksSaveWhileInlineDraftAwaitsReview() {
+        XCTAssertTrue(
+            KnowledgeEditorView.canSave(
+                isSaving: false,
+                isRecording: false,
+                isTranscribing: false,
+                hasPendingDraft: false,
+                isFixtureMode: false
+            )
+        )
+        XCTAssertFalse(
+            KnowledgeEditorView.canSave(
+                isSaving: false,
+                isRecording: false,
+                isTranscribing: false,
+                hasPendingDraft: true,
+                isFixtureMode: false
+            )
+        )
+        XCTAssertFalse(
+            KnowledgeEditorView.canSave(
+                isSaving: true,
+                isRecording: false,
+                isTranscribing: false,
+                hasPendingDraft: false,
+                isFixtureMode: false
+            )
+        )
+    }
+
     func testMainBundleSupportsLandscapeForUnfoldedDuo() {
         let orientations = Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String] ?? []
         XCTAssertTrue(orientations.contains("UIInterfaceOrientationPortrait"))

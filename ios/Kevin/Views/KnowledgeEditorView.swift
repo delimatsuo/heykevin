@@ -141,7 +141,13 @@ San Jose, Santa Clara, Campbell
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.hkGreen)
-                    .disabled(saveCoordinator.isSaving || isRecording || isTranscribing || isFixtureMode)
+                    .disabled(!Self.canSave(
+                        isSaving: saveCoordinator.isSaving,
+                        isRecording: isRecording,
+                        isTranscribing: isTranscribing,
+                        hasPendingDraft: showKnowledgeDraft,
+                        isFixtureMode: isFixtureMode
+                    ))
                 }
             }
             .confirmationDialog(
@@ -222,7 +228,7 @@ San Jose, Santa Clara, Campbell
                 }
             }
             .buttonStyle(.plain)
-            .disabled(isFixtureMode)
+            .disabled(isFixtureMode || showKnowledgeDraft)
 
             Spacer()
 
@@ -253,7 +259,7 @@ San Jose, Santa Clara, Campbell
         .pickerStyle(.segmented)
         .padding(.horizontal)
         .padding(.top, 8)
-        .disabled(isFixtureMode)
+        .disabled(isFixtureMode || showKnowledgeDraft)
     }
 
     private var knowledgeTextEditorPane: some View {
@@ -368,7 +374,7 @@ San Jose, Santa Clara, Campbell
             }
             .font(.subheadline)
             .padding(.bottom, 12)
-            .disabled(isFixtureMode)
+            .disabled(isFixtureMode || showKnowledgeDraft)
         }
     }
 
@@ -464,8 +470,25 @@ San Jose, Santa Clara, Campbell
         }
     }
 
+    static func canSave(
+        isSaving: Bool,
+        isRecording: Bool,
+        isTranscribing: Bool,
+        hasPendingDraft: Bool,
+        isFixtureMode: Bool
+    ) -> Bool {
+        !isSaving && !isRecording && !isTranscribing && !hasPendingDraft && !isFixtureMode
+    }
+
     private func saveKnowledge() async {
-        guard let auth = editorAuth, !isRecording, !isTranscribing, !isFixtureMode else { return }
+        guard let auth = editorAuth,
+              Self.canSave(
+                  isSaving: saveCoordinator.isSaving,
+                  isRecording: isRecording,
+                  isTranscribing: isTranscribing,
+                  hasPendingDraft: showKnowledgeDraft,
+                  isFixtureMode: isFixtureMode
+              ) else { return }
         let saved = await saveCoordinator.save(
             knowledge: knowledgeText,
             auth: auth,

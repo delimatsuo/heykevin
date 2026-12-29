@@ -13,21 +13,22 @@ struct InCallView: View {
         let scope = appState.callLifecycleSnapshot
 
         ZStack {
-            // Background
-            Color.hkCanvas
+            // Unified warm canvas across both panes (no harsh cream-vs-white split seam)
+            Color.hkWarmCanvas
                 .ignoresSafeArea()
 
             if lease.isValid(auth: auth, scope: scope) {
                 let snapshot = appState.screeningTranscript(for: lease)
                 let lines = snapshot?.lines ?? []
 
-                DuoSplitContainer(horizontalRatio: 0.55, verticalRatio: 0.50) { _ in
+                DuoSplitContainer(horizontalRatio: 0.54, verticalRatio: 0.58) { isSplit in
                     VStack(spacing: 0) {
                         // Compact Caller Header
-                        compactHeader
-                            .padding(.top, 16)
-                            .padding(.horizontal, 20)
+                        compactHeader(showsConnectedBadge: !isSplit)
+                            .padding(.top, 14)
+                            .padding(.horizontal, 18)
                             .padding(.bottom, 12)
+                            .background(Color.white.ignoresSafeArea(edges: .top))
 
                         Divider()
                             .background(Color.hkDivider)
@@ -43,7 +44,7 @@ struct InCallView: View {
                                     .accessibilityIdentifier("incall.section.beforeJoined")
                                 Spacer()
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, 18)
                             .padding(.top, 12)
 
                             if lines.isEmpty {
@@ -68,14 +69,24 @@ struct InCallView: View {
                                             }
                                         }
                                         .scrollTargetLayout()
-                                        .padding(.horizontal, 20)
-                                        .padding(.vertical, 8)
+                                        .padding(.horizontal, 18)
+                                        .padding(.top, 6)
+                                        .padding(.bottom, 22)
                                     }
                                     .scrollPosition(id: $visibleTranscriptIndex, anchor: .top)
                                     .onAppear {
                                         if let saved = visibleTranscriptIndex, saved < lines.count {
                                             proxy.scrollTo(saved, anchor: .top)
                                         }
+                                    }
+                                    .overlay(alignment: .bottom) {
+                                        LinearGradient(
+                                            colors: [Color.hkWarmCanvas.opacity(0), Color.hkWarmCanvas],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                        .frame(height: 28)
+                                        .allowsHitTesting(false)
                                     }
                                 }
                             }
@@ -94,7 +105,9 @@ struct InCallView: View {
                             // Persistent Call Controls (Outside scroll)
                             callControls
                                 .padding(.top, 16)
-                                .padding(.bottom, 32)
+                                .padding(.bottom, 28)
+                                .frame(maxWidth: .infinity)
+                                .background(Color.white.ignoresSafeArea(edges: .bottom))
                         }
                     }
                 }
@@ -117,20 +130,20 @@ struct InCallView: View {
 
     // MARK: - Compact Header
 
-    private var compactHeader: some View {
-        HStack(spacing: 14) {
+    private func compactHeader(showsConnectedBadge: Bool) -> some View {
+        HStack(spacing: 12) {
             ZStack {
                 Circle()
                     .fill(Color.hkSurface)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 44, height: 44)
 
                 if !callerInitials.isEmpty {
                     Text(callerInitials)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Color.hkInk)
                 } else {
                     Image(systemName: "person.fill")
-                        .font(.system(size: 20))
+                        .font(.system(size: 18))
                         .foregroundStyle(Color.hkInk)
                 }
             }
@@ -145,56 +158,127 @@ struct InCallView: View {
                     Text(PhoneFormatter.format(callManager.callerPhone))
                         .font(.caption)
                         .foregroundStyle(Color.hkInkSecondary)
+                        .monospacedDigit()
                 }
                 if let reason = appState.screeningTranscript(for: lease)?.reason, !reason.isEmpty {
                     Text(reason)
-                        .font(.caption)
-                        .foregroundStyle(Color.hkInkSecondary)
-                        .lineLimit(2)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.hkForest)
+                        .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
-            Text(formattedElapsed)
-                .font(.subheadline.monospacedDigit().weight(.medium))
-                .foregroundStyle(Color.hkInkSecondary)
-                .accessibilityIdentifier("incall.duration")
+            if showsConnectedBadge {
+                HStack(spacing: 5) {
+                    HKPulseDot(color: .hkGreen, size: 6)
+                    Text(String(localized: "Connected"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.hkGreen)
+                    Text(formattedElapsed)
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(Color.hkInk)
+                        .accessibilityIdentifier("incall.duration")
+                }
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.hkGreen.opacity(0.10), in: Capsule())
+            } else {
+                Text(formattedElapsed)
+                    .font(.subheadline.monospacedDigit().weight(.medium))
+                    .foregroundStyle(Color.hkInkSecondary)
+                    .accessibilityIdentifier("incall.duration")
+            }
         }
     }
 
     // MARK: - Call Controls
 
-    /// Dedicated hands-free control surface shown on the lower/right panel when
+    /// Dedicated hands-free cockpit shown on the lower/right panel when
     /// iPhone Duo is propped in tabletop posture or unfolded wide.
     private var splitCallControlDeck: some View {
-        GeometryReader { proxy in
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    HStack(spacing: 8) {
-                        HKPulseDot(color: .hkGreen, size: 7)
-                        Text(String(localized: "Connected"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.hkGreen)
-                        Text("•")
-                            .foregroundStyle(Color.hkInkMuted)
-                        Text(formattedElapsed)
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(Color.hkInk)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.hkSurface, in: Capsule())
+        let reason = appState.screeningTranscript(for: lease)?.reason ?? ""
 
+        return GeometryReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    // Caller & Live Connection Brief Card
+                    VStack(spacing: 12) {
+                        HStack(spacing: 8) {
+                            HKPulseDot(color: .hkGreen, size: 7)
+                            Text(String(localized: "Connected"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.hkGreen)
+                            Text("•")
+                                .foregroundStyle(Color.hkInkMuted)
+                            Text(formattedElapsed)
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(Color.hkInk)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Color.hkGreen.opacity(0.10), in: Capsule())
+
+                        VStack(spacing: 4) {
+                            Text(displayName)
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(Color.hkInk)
+                                .multilineTextAlignment(.center)
+
+                            if !callManager.callerPhone.isEmpty {
+                                Text(PhoneFormatter.format(callManager.callerPhone))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Color.hkInkSecondary)
+                                    .monospacedDigit()
+                            }
+                        }
+
+                        if !reason.isEmpty {
+                            Label(reason, systemImage: "sparkles")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.hkForest)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.hkWarmCanvas, in: Capsule())
+                                .overlay(Capsule().stroke(Color.hkDivider, lineWidth: 1))
+                        }
+
+                        Text(String(localized: "You're live with the caller. Kevin's screening transcript stays visible on the left."))
+                            .font(.caption)
+                            .foregroundStyle(Color.hkInkSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(20)
+                    .frame(maxWidth: 380)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .stroke(Color.hkDivider, lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 3)
+
+                    // Elevated Call Control Pad
                     callControls
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 22)
+                        .frame(maxWidth: 380)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .stroke(Color.hkDivider, lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 3)
                 }
                 .padding(.horizontal, 24)
-                .padding(.vertical, 16)
+                .padding(.vertical, 20)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
             }
         }
-        .background(Color.white)
-        .overlay(alignment: .top) {
+        .background(Color.hkWarmCanvas.ignoresSafeArea())
+        .overlay(alignment: .leading) {
             Divider()
                 .background(Color.hkDivider)
         }

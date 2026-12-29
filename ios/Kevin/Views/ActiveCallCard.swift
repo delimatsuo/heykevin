@@ -110,15 +110,19 @@ struct ActiveCallCard: View {
                     .accessibilityIdentifier("call.viewLive")
                 }
 
-                // Live Transcript Excerpt
-                if let latestLine = latestTranscriptLine {
+                // Live Transcript Excerpt (prefer what the caller said so the user can triage immediately)
+                if let latestLine = latestCallerOrTranscriptLine {
                     Text(latestLine)
                         .font(.subheadline)
                         .foregroundStyle(Color.hkInk)
                         .lineLimit(2)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.hkInk.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color.hkWarmCanvas, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.hkDivider, lineWidth: 1)
+                        )
                 }
 
                 // Coordinator Error Message
@@ -224,7 +228,8 @@ struct ActiveCallCard: View {
                 }
                 Text(String(localized: "Pick up"))
                     .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
             }
         }
         .buttonStyle(CallActionPrimaryButtonStyle())
@@ -251,11 +256,12 @@ struct ActiveCallCard: View {
                         .scaleEffect(0.8)
                 } else {
                     Image(systemName: "text.bubble.fill")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                 }
                 Text(String(localized: "Take a message"))
                     .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
         .buttonStyle(CallActionSecondaryButtonStyle())
@@ -271,13 +277,19 @@ struct ActiveCallCard: View {
     }
 
     private var callerSubtitle: String {
+        let reason = appState.activeCallReason.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reason.isEmpty { return reason }
         if !appState.activeCallerName.isEmpty {
             return PhoneFormatter.format(appState.activeCallerPhone)
         }
         return String(localized: "Kevin is screening")
     }
 
-    private var latestTranscriptLine: String? {
+    private var latestCallerOrTranscriptLine: String? {
+        if let callerLine = appState.transcriptLines.last(where: { $0.text.hasPrefix("Caller:") })?.text,
+           !callerLine.isEmpty {
+            return callerLine
+        }
         guard let line = appState.transcriptLines.last?.text, !line.isEmpty else { return nil }
         return line
     }
@@ -293,6 +305,108 @@ struct ActiveCallCard: View {
         let minutes = Int(elapsed) / 60
         let seconds = Int(elapsed) % 60
         return String(format: "%d:%02d", minutes, seconds)
+    }
+}
+
+/// Compact live-call status row used in the unfolded split sidebar when the right pane
+/// is already showing the live transcript and Pick up / Take a message controls.
+struct CompactSplitLiveCallRow: View {
+    @EnvironmentObject var appState: AppState
+    @ObservedObject var coordinator = CallActionCoordinator.shared
+    let lease: CallPresentationLease
+    var onOpenLive: ((CallPresentationLease) -> Void)? = nil
+
+    var body: some View {
+        let currentAuth = appState.currentAuthContext()
+        let currentScope = appState.callLifecycleSnapshot
+
+        if lease.isValid(auth: currentAuth, scope: currentScope) {
+            let sid = lease.scope.callSid
+            Button {
+                let auth = appState.currentAuthContext()
+                let scope = appState.callLifecycleSnapshot
+                guard lease.isValid(auth: auth, scope: scope) else { return }
+                onOpenLive?(lease)
+            } label: {
+                HStack(spacing: 12) {
+                    HKAvatar(
+                        name: appState.activeCallerName,
+                        phone: appState.activeCallerPhone,
+                        size: 40
+                    )
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            HKPulseDot(color: .hkGreen, size: 7)
+                            Text(String(localized: "LIVE SCREENING"))
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(0.5)
+                                .foregroundStyle(Color.hkGreen)
+                            Spacer(minLength: 4)
+                            TimelineView(.periodic(from: .now, by: 1.0)) { _ in
+                                Text(formattedElapsed)
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.hkForest)
+                            }
+                        }
+
+                        Text(callerDisplayName)
+                            .font(.system(size: 15.5, weight: .bold))
+                            .foregroundStyle(Color.hkInk)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+
+                        Text(callerBrief)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color.hkInkSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                .padding(13)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color(red: 0.949, green: 0.976, blue: 0.958))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.hkForest.opacity(0.55), lineWidth: 1.5)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("call.activeCard")
+            .accessibilityHint(coordinator.isTakingMessage(for: sid) ? String(localized: "Taking a message") : String(localized: "Live screening active in detail pane"))
+        } else {
+            EmptyView()
+        }
+    }
+
+    private var callerDisplayName: String {
+        let name = appState.activeCallerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { return name }
+        let phone = appState.activeCallerPhone.trimmingCharacters(in: .whitespacesAndNewlines)
+        return phone.isEmpty ? String(localized: "Unknown Caller") : PhoneFormatter.format(phone)
+    }
+
+    private var callerBrief: String {
+        let reason = appState.activeCallReason.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reason.isEmpty { return reason }
+        if let callerLine = appState.transcriptLines.last(where: { $0.text.hasPrefix("Caller:") })?.text {
+            return callerLine.replacingOccurrences(of: "Caller: ", with: "")
+        }
+        return String(localized: "Viewing live transcript →")
+    }
+
+    private var formattedElapsed: String {
+        #if DEBUG
+        if AppStoreScreenshotFixtures.isEnabled { return "2:17" }
+        #endif
+        guard let start = appState.callStartTime else { return "0:00" }
+        let elapsed = max(0, Date().timeIntervalSince(start))
+        return String(format: "%d:%02d", Int(elapsed) / 60, Int(elapsed) % 60)
     }
 }
 
@@ -363,7 +477,7 @@ struct LiveCallDetailView: View {
         if lease.isValid(auth: currentAuth, scope: currentScope) {
             let sid = lease.scope.callSid
 
-            DuoSplitContainer(horizontalRatio: 0.58, verticalRatio: 0.52) { _ in
+            DuoSplitContainer(horizontalRatio: 0.62, verticalRatio: 0.68) { _ in
                 VStack(spacing: 0) {
                     // Header Strip
                     liveHeaderStrip(sid: sid)
@@ -391,7 +505,8 @@ struct LiveCallDetailView: View {
                             }
                             .scrollTargetLayout()
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
+                            .padding(.top, 16)
+                            .padding(.bottom, 20)
                         }
                         .scrollPosition(id: $visibleTranscriptIndex, anchor: .bottom)
                         .onAppear {
@@ -413,6 +528,7 @@ struct LiveCallDetailView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.hkWarmCanvas.ignoresSafeArea())
             } secondary: { isSplit in
                 if isSplit {
                     liveControlDeck(sid: sid)
@@ -543,98 +659,95 @@ struct LiveCallDetailView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Color.white)
+        .background(Color.white.ignoresSafeArea(edges: .horizontal))
         .overlay(alignment: .bottom) {
             Divider()
         }
     }
 
-    /// Tactile control deck presented on the secondary pane when iPhone Duo is
-    /// unfolded or propped in tabletop posture, keeping actions off the fold crease.
+    /// Compact tactile control deck presented on the secondary pane when iPhone Duo is
+    /// unfolded or propped in tabletop posture—avoids repeating caller identity already
+    /// visible in the live header strip while keeping primary actions prominent.
     private func liveControlDeck(sid: String) -> some View {
-        GeometryReader { proxy in
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    VStack(spacing: 6) {
-                        Text(callerDisplayName)
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(Color.hkInk)
-                            .multilineTextAlignment(.center)
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                HKPulseDot(color: .hkGreen, size: 7)
+                Text(appState.callIgnored || coordinator.isTakingMessage(for: sid)
+                     ? String(localized: "Kevin is taking a message")
+                     : String(localized: "Ready to take over live"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.hkInk)
+                Spacer()
+            }
+            .padding(.horizontal, 4)
 
-                        Text(callerSubtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.hkInkSecondary)
-                            .multilineTextAlignment(.center)
-
-                        TimelineView(.periodic(from: .now, by: 1.0)) { _ in
-                            Text(formattedElapsed)
-                                .font(.footnote.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.hkInkMuted)
-                        }
-                    }
-
-                    if let errorMsg = coordinator.errorMessage(for: sid) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .foregroundStyle(.red)
-                            Text(errorMsg)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.hkAmberTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-
-                    VStack(spacing: 12) {
-                        if coordinator.canCheckStatus(for: sid) {
-                            Button(String(localized: "Check status")) {
-                                Task {
-                                    #if DEBUG
-                                    if AppStoreScreenshotFixtures.isEnabled { return }
-                                    #endif
-                                    let auth = appState.currentAuthContext()
-                                    let scope = appState.callLifecycleSnapshot
-                                    guard lease.isValid(auth: auth, scope: scope) else { return }
-                                    _ = await coordinator.checkStatus(callSid: sid)
-                                }
-                            }
-                            .buttonStyle(HKSecondaryButtonStyle())
-                            .disabled(AppStoreScreenshotFixtures.isEnabled)
-                            .accessibilityIdentifier("call.liveCheckStatus")
-                        }
-
-                        if appState.callIgnored || coordinator.isTakingMessage(for: sid) {
-                            Button {
-                                let auth = appState.currentAuthContext()
-                                let scope = appState.callLifecycleSnapshot
-                                if lease.isValid(auth: auth, scope: scope) {
-                                    appState.clearActiveCall()
-                                    StoreReviewManager.shared.incrementScreenedCallCount()
-                                    StoreReviewManager.shared.requestReviewIfEligible()
-                                    onDone?()
-                                }
-                            } label: {
-                                Text(String(localized: "Dismiss Call"))
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: 50)
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(.primary)
-                            .accessibilityIdentifier("call.liveDismiss")
-                        } else {
-                            pickupButton(sid: sid)
-                            takeMessageButton(sid: sid)
-                        }
-                    }
-                    .frame(maxWidth: 360)
+            if let errorMsg = coordinator.errorMessage(for: sid) {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(.red)
+                    Text(errorMsg)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.hkAmberTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            if coordinator.canCheckStatus(for: sid) {
+                Button(String(localized: "Check status")) {
+                    Task {
+                        #if DEBUG
+                        if AppStoreScreenshotFixtures.isEnabled { return }
+                        #endif
+                        let auth = appState.currentAuthContext()
+                        let scope = appState.callLifecycleSnapshot
+                        guard lease.isValid(auth: auth, scope: scope) else { return }
+                        _ = await coordinator.checkStatus(callSid: sid)
+                    }
+                }
+                .buttonStyle(HKSecondaryButtonStyle())
+                .disabled(AppStoreScreenshotFixtures.isEnabled)
+                .accessibilityIdentifier("call.liveCheckStatus")
+            }
+
+            if appState.callIgnored || coordinator.isTakingMessage(for: sid) {
+                Button {
+                    let auth = appState.currentAuthContext()
+                    let scope = appState.callLifecycleSnapshot
+                    if lease.isValid(auth: auth, scope: scope) {
+                        appState.clearActiveCall()
+                        StoreReviewManager.shared.incrementScreenedCallCount()
+                        StoreReviewManager.shared.requestReviewIfEligible()
+                        onDone?()
+                    }
+                } label: {
+                    Text(String(localized: "Dismiss Call"))
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.bordered)
+                .tint(.primary)
+                .accessibilityIdentifier("call.liveDismiss")
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        pickupButton(sid: sid)
+                        takeMessageButton(sid: sid)
+                    }
+
+                    VStack(spacing: 10) {
+                        pickupButton(sid: sid)
+                        takeMessageButton(sid: sid)
+                    }
+                }
             }
         }
-        .background(Color.white)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .background(Color.white.ignoresSafeArea(edges: .horizontal))
         .overlay(alignment: .top) {
             Divider()
         }
@@ -774,6 +887,9 @@ struct LiveCallDetailView: View {
         let reason = appState.activeCallReason.trimmingCharacters(in: .whitespacesAndNewlines)
         if !reason.isEmpty {
             return reason
+        }
+        if appState.transcriptLines.contains(where: { $0.text.hasPrefix("Caller:") }) {
+            return String(localized: "Details captured — ready to pick up")
         }
         return String(localized: "Finding out why they’re calling…")
     }

@@ -30,6 +30,7 @@ private func regulatoryAddressErrorMessage(for result: RegulatoryAddress.Validat
 struct SettingsHost<CallsTab: View>: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @Binding var isAccountPresented: Bool
     var shouldScrollToGoogleCalendar: Binding<Bool>? = nil
@@ -410,47 +411,100 @@ struct SettingsHost<CallsTab: View>: View {
     // MARK: - Assistant Screen (Kevin Tab)
 
     private var assistantScreenView: some View {
-        ScrollViewReader { proxy in
-            Form {
-                if let lease = appState.ownedActiveCallLease {
-                    Section {
-                        CompactReturnToCallCard(lease: lease) { validLease in
-                            onOpenCall(validLease)
+        let isTwoColumn = DuoLayoutPolicy.usesTwoColumnSettings(horizontalSizeClass: horizontalSizeClass)
+        return ScrollViewReader { proxy in
+            Group {
+                if isTwoColumn {
+                    HStack(alignment: .top, spacing: 0) {
+                        Form {
+                            if let lease = appState.ownedActiveCallLease {
+                                Section {
+                                    CompactReturnToCallCard(lease: lease) { validLease in
+                                        onOpenCall(validLease)
+                                    }
+                                }
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
+                            }
+
+                            activeProfileSwitcherSection
+
+                            if !appState.isPersonalMode {
+                                yourBusinessSection
+                                    .accessibilityIdentifier("settings.section.yourBusiness")
+                            }
+
+                            setupStatusSection
+                                .disabled(isFixtureMode)
+                                .accessibilityIdentifier("settings.section.setup")
                         }
+                        .scrollContentBackground(.hidden)
+                        .background(Color.hkWarmCanvas)
+
+                        Divider()
+
+                        Form {
+                            if !appState.isPersonalMode {
+                                knowledgeBaseSection
+                                    .accessibilityIdentifier("settings.section.knowledgeBase")
+                                integrationsSection
+                                    .disabled(isFixtureMode)
+                                    .accessibilityIdentifier("settings.section.integrations")
+                            }
+
+                            howKevinAnswersSection
+                                .disabled(isFixtureMode)
+                                .accessibilityIdentifier("settings.section.howKevinAnswers")
+
+                            callForwardingSection
+                                .disabled(isFixtureMode)
+                                .accessibilityIdentifier("settings.section.callForwarding")
+                        }
+                        .scrollContentBackground(.hidden)
+                        .background(Color.hkWarmCanvas)
+                        .padding(.trailing, 52)
                     }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                    .background(Color.hkWarmCanvas.ignoresSafeArea())
+                } else {
+                    Form {
+                        if let lease = appState.ownedActiveCallLease {
+                            Section {
+                                CompactReturnToCallCard(lease: lease) { validLease in
+                                    onOpenCall(validLease)
+                                }
+                            }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                        }
+
+                        activeProfileSwitcherSection
+
+                        if !appState.isPersonalMode {
+                            yourBusinessSection
+                                .accessibilityIdentifier("settings.section.yourBusiness")
+                            knowledgeBaseSection
+                                .accessibilityIdentifier("settings.section.knowledgeBase")
+                            integrationsSection
+                                .disabled(isFixtureMode)
+                                .accessibilityIdentifier("settings.section.integrations")
+                        }
+
+                        howKevinAnswersSection
+                            .disabled(isFixtureMode)
+                            .accessibilityIdentifier("settings.section.howKevinAnswers")
+
+                        setupStatusSection
+                            .disabled(isFixtureMode)
+                            .accessibilityIdentifier("settings.section.setup")
+
+                        callForwardingSection
+                            .disabled(isFixtureMode)
+                            .accessibilityIdentifier("settings.section.callForwarding")
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(Color.hkWarmCanvas.ignoresSafeArea())
                 }
-
-                activeProfileSwitcherSection
-                    .disabled(isFixtureMode)
-
-                if !appState.isPersonalMode {
-                    yourBusinessSection
-                        .disabled(isFixtureMode)
-                        .accessibilityIdentifier("settings.section.yourBusiness")
-                    knowledgeBaseSection
-                        .disabled(isFixtureMode)
-                        .accessibilityIdentifier("settings.section.knowledgeBase")
-                    integrationsSection
-                        .disabled(isFixtureMode)
-                        .accessibilityIdentifier("settings.section.integrations")
-                }
-
-                howKevinAnswersSection
-                    .disabled(isFixtureMode)
-                    .accessibilityIdentifier("settings.section.howKevinAnswers")
-
-                setupStatusSection
-                    .disabled(isFixtureMode)
-                    .accessibilityIdentifier("settings.section.setup")
-
-                callForwardingSection
-                    .disabled(isFixtureMode)
-                    .accessibilityIdentifier("settings.section.callForwarding")
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.hkWarmCanvas.ignoresSafeArea())
             .tint(Color.hkGreen)
             .preferredColorScheme(.light)
             .navigationTitle(String(localized: "Kevin"))
@@ -595,10 +649,10 @@ struct SettingsHost<CallsTab: View>: View {
                         subtitle: appState.businessName.isEmpty
                             ? String(localized: "Intake & pricing")
                             : appState.businessName,
-                        icon: "building.2",
+                        icon: "building.2.fill",
                         isSelected: isBiz
                     ) {
-                        guard appState.isPersonalMode, !isSwitchingMode else { return }
+                        guard !isFixtureMode, appState.isPersonalMode, !isSwitchingMode else { return }
                         Task { await switchMode() }
                     }
                     .accessibilityIdentifier("kevin.profileCard.business")
@@ -608,10 +662,10 @@ struct SettingsHost<CallsTab: View>: View {
                         subtitle: appState.userName.isEmpty
                             ? String(localized: "Personal screening")
                             : String(localized: "\(appState.userName)'s screening"),
-                        icon: "shield",
+                        icon: "shield.fill",
                         isSelected: !isBiz
                     ) {
-                        guard !appState.isPersonalMode, !isSwitchingMode else { return }
+                        guard !isFixtureMode, !appState.isPersonalMode, !isSwitchingMode else { return }
                         Task { await switchMode() }
                     }
                     .accessibilityIdentifier("kevin.profileCard.personal")
@@ -659,17 +713,17 @@ struct SettingsHost<CallsTab: View>: View {
                 HStack {
                     Image(systemName: icon)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isSelected ? Color.hkWarmCanvas : Color.hkInk)
+                        .foregroundStyle(isSelected ? Color.white : Color.hkInk)
                         .frame(width: 34, height: 34)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isSelected ? Color.hkInk : Color.hkSurface)
+                                .fill(isSelected ? Color.hkForest : Color.hkSurface)
                         )
                     Spacer()
                     ZStack {
                         Circle()
-                            .strokeBorder(isSelected ? Color.hkInk : Color.hkDivider, lineWidth: 1.5)
-                            .background(Circle().fill(isSelected ? Color.hkInk : Color.clear))
+                            .strokeBorder(isSelected ? Color.hkForest : Color.hkDivider, lineWidth: 1.5)
+                            .background(Circle().fill(isSelected ? Color.hkForest : Color.clear))
                             .frame(width: 22, height: 22)
                         if isSelected {
                             Image(systemName: "checkmark")
@@ -684,24 +738,24 @@ struct SettingsHost<CallsTab: View>: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Color.hkInk)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.82)
                     Text(subtitle)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(isSelected ? Color.hkGreen : Color.hkInkMuted)
+                        .foregroundStyle(isSelected ? Color.hkForest : Color.hkInkSecondary)
                         .lineLimit(1)
                 }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.white)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isSelected ? Color(red: 0.949, green: 0.976, blue: 0.958) : Color.white)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? Color.hkInk : Color.hkDivider, lineWidth: isSelected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(isSelected ? Color.hkForest : Color.hkDivider, lineWidth: isSelected ? 1.5 : 1)
             )
-            .shadow(color: Color.black.opacity(isSelected ? 0.06 : 0.02), radius: isSelected ? 10 : 4, x: 0, y: 3)
+            .shadow(color: Color.black.opacity(isSelected ? 0.05 : 0.02), radius: isSelected ? 8 : 4, x: 0, y: 2)
         }
         .buttonStyle(.plain)
     }
@@ -1136,16 +1190,37 @@ struct SettingsHost<CallsTab: View>: View {
 
     private var knowledgeBaseSection: some View {
         Section {
-            NavigationLink {
-                ServicesView()
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "Services & Pricing"))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.hkInk)
-                    Text(String(localized: "Add your services so Kevin can quote estimates"))
-                        .font(.caption)
-                        .foregroundStyle(Color.hkInkSecondary)
+            if isFixtureMode {
+                Button {} label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "Services & Pricing"))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Color.hkInk)
+                            Text(String(localized: "Add your services so Kevin can quote estimates"))
+                                .font(.caption)
+                                .foregroundStyle(Color.hkInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.hkInkMuted)
+                    }
+                }
+            } else {
+                NavigationLink {
+                    ServicesView()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Services & Pricing"))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.hkInk)
+                        Text(String(localized: "Add your services so Kevin can quote estimates"))
+                            .font(.caption)
+                            .foregroundStyle(Color.hkInkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
 
@@ -1163,6 +1238,7 @@ struct SettingsHost<CallsTab: View>: View {
                         Text(String(localized: "Tell Kevin about your business so he can answer questions"))
                             .font(.caption)
                             .foregroundStyle(Color.hkInkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")

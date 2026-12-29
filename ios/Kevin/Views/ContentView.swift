@@ -343,10 +343,24 @@ struct ContentView: View {
     }
 
     private var selectedSplitCallId: String? {
+        let isSplit = DuoLayoutPolicy.usesSplitDetailPane(horizontalSizeClass: horizontalSizeClass)
         if case .historicalDetail(let lease) = frontendNav.presentedSheet {
             return lease.callId
         }
-        return nil
+        return DuoLayoutPolicy.defaultSplitCall(
+            isSplit: isSplit,
+            presentedSheet: frontendNav.presentedSheet,
+            hasActiveCall: appState.ownedActiveCallLease != nil,
+            visibleCalls: historyModel.visibleCalls
+        )?.id
+    }
+
+    private var isLiveCallShownInSplitDetail: Bool {
+        DuoLayoutPolicy.showsCompactLiveBannerInSidebar(
+            isSplit: DuoLayoutPolicy.usesSplitDetailPane(horizontalSizeClass: horizontalSizeClass),
+            hasActiveCall: appState.ownedActiveCallLease != nil,
+            presentedSheet: frontendNav.presentedSheet
+        )
     }
 
     /// Adaptive Calls tab root. Keeps a single `CallHistoryView` instance across
@@ -358,14 +372,16 @@ struct ContentView: View {
                 historyModel: historyModel,
                 navigation: frontendNav,
                 selectedCallId: isSplit ? selectedSplitCallId : nil,
+                isSplitSidebar: isSplit,
+                isLiveCallShownInSplitDetail: isLiveCallShownInSplitDetail,
                 onOpenSettings: {
                     frontendNav.openAccount()
                 }
             )
             .frame(
-                minWidth: isSplit ? 310 : nil,
-                idealWidth: isSplit ? 360 : nil,
-                maxWidth: isSplit ? 400 : .infinity
+                minWidth: isSplit ? 360 : nil,
+                idealWidth: isSplit ? 390 : nil,
+                maxWidth: isSplit ? 420 : .infinity
             )
 
             if isSplit {
@@ -384,17 +400,8 @@ struct ContentView: View {
         if let sheet = frontendNav.presentedSheet {
             switch sheet {
             case .historicalDetail(let lease):
-                CallDetailView(lease: lease, historyModel: historyModel)
+                CallDetailView(lease: lease, historyModel: historyModel, autoMarkRead: true)
                     .id(lease.id)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(String(localized: "Done")) {
-                                frontendNav.dismissSheet()
-                            }
-                            .font(.headline)
-                            .accessibilityIdentifier("calls.detailDone")
-                        }
-                    }
             case .liveCallDetail(let lease):
                 LiveCallDetailView(lease: lease, onDone: nil)
                     .id(lease.scope.callSid)
@@ -406,19 +413,24 @@ struct ContentView: View {
                         ? String(localized: "This call is no longer in your history.")
                         : message)
                 )
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: "Done")) {
-                            frontendNav.dismissSheet()
-                        }
-                        .font(.headline)
-                        .accessibilityIdentifier("calls.unavailableDone")
-                    }
-                }
             }
         } else if let activeLease = appState.ownedActiveCallLease {
             LiveCallDetailView(lease: activeLease, onDone: nil)
                 .id(activeLease.scope.callSid)
+        } else if let loadedAuth = historyModel.activeAuthContext,
+                  let defaultCall = DuoLayoutPolicy.defaultSplitCall(
+            isSplit: true,
+            presentedSheet: nil,
+            hasActiveCall: false,
+            visibleCalls: historyModel.visibleCalls
+        ) {
+            let previewLease = HistoricalCallPresentationLease(
+                auth: loadedAuth,
+                callId: defaultCall.id,
+                call: defaultCall
+            )
+            CallDetailView(lease: previewLease, historyModel: historyModel, autoMarkRead: false)
+                .id(defaultCall.id)
         } else {
             callsSplitEmptyDetail
         }
@@ -470,7 +482,7 @@ struct ContentView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(Color.hkInk)
 
-            Text(String(localized: "Choose a call from the journal to read its summary, transcript, and follow-up actions side by side."))
+            Text(String(localized: "Choose a call from Calls to read its summary, transcript, and follow-up actions side by side."))
                 .font(.subheadline)
                 .foregroundStyle(Color.hkInkSecondary)
                 .multilineTextAlignment(.center)

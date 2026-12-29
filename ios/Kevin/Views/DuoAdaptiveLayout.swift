@@ -16,6 +16,81 @@ enum DuoLayoutPolicy {
         horizontalSizeClass == .regular
     }
 
+    /// Regular horizontal width promotes the Kevin configuration tab from a stretched
+    /// single-column form into a structured two-column dashboard.
+    static func usesTwoColumnSettings(horizontalSizeClass: UserInterfaceSizeClass?) -> Bool {
+        horizontalSizeClass == .regular
+    }
+
+    /// When a live call is already rendered in the unfolded split detail pane, the left
+    /// sidebar collapses to a compact live-call status row so Pick up / Take a message
+    /// controls are never duplicated side by side.
+    static func showsCompactLiveBannerInSidebar(
+        isSplit: Bool,
+        hasActiveCall: Bool,
+        presentedSheet: RootNavigationSheet?
+    ) -> Bool {
+        guard isSplit, hasActiveCall else { return false }
+        switch presentedSheet {
+        case nil, .liveCallDetail:
+            return true
+        case .historicalDetail, .unavailableNotification:
+            return false
+        }
+    }
+
+    /// Automatically selects the first visible call for the unfolded split detail pane
+    /// whenever no explicit sheet or active live call is open, preventing a blank void.
+    static func defaultSplitCall(
+        isSplit: Bool,
+        presentedSheet: RootNavigationSheet?,
+        hasActiveCall: Bool,
+        visibleCalls: [CallRecord]
+    ) -> CallRecord? {
+        guard isSplit, presentedSheet == nil, !hasActiveCall else { return nil }
+        return visibleCalls.first
+    }
+
+    /// Distinguishes genuine fallback voicemails from multi-turn AI-screened conversations
+    /// that did not record an audio voicemail file.
+    enum CallDisplayOutcome: Equatable {
+        case answered
+        case screened
+        case voicemail
+        case ignored
+        case blocked
+    }
+
+    static func displayOutcome(
+        outcome: String,
+        voicemailURL: String?,
+        hasMultiTurnMessage: Bool
+    ) -> CallDisplayOutcome {
+        switch outcome {
+        case "picked_up":
+            return .answered
+        case "voicemail":
+            let hasAudio = !(voicemailURL?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            if !hasAudio && hasMultiTurnMessage {
+                return .screened
+            }
+            return .voicemail
+        case "ignored", "declined":
+            return .ignored
+        case "spam", "blocked":
+            return .blocked
+        default:
+            return .screened
+        }
+    }
+
+    /// Matches Kevin's transcript speaker eyebrow to the active answering persona.
+    static func kevinTranscriptLabel(isPersonalMode: Bool) -> String {
+        isPersonalMode
+            ? String(localized: "KEVIN (ASSISTANT)")
+            : String(localized: "KEVIN (RECEPTIONIST)")
+    }
+
     /// Posture-aware split layouts activate when the canvas is regular width
     /// or when an active hardware fold/division reserved region splits the display
     /// (such as half-folded tabletop posture).
@@ -110,10 +185,10 @@ struct DuoSplitContainer<Primary: View, Secondary: View>: View {
                     .splitArrangementLayoutRatio(
                         minHorizontal: 0.40,
                         idealHorizontal: horizontalRatio,
-                        maxHorizontal: 0.65,
+                        maxHorizontal: max(0.65, horizontalRatio),
                         minVertical: 0.42,
                         idealVertical: verticalRatio,
-                        maxVertical: 0.60
+                        maxVertical: max(0.60, verticalRatio)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {

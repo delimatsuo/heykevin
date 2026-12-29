@@ -169,19 +169,15 @@ enum AppStoreScreenshotFixtures {
     static var isNativeUIReview: Bool { false }
     #endif
 
-    /// Fixed anchor time for deterministic screenshots.
-    /// Using a constant "now" eliminates wall-clock flakiness in labels and details.
+    /// Fixed anchor time aligned to the 9:41 AM App Store status bar clock in the
+    /// current calendar timezone so relative timestamps ("6m ago") and clock times
+    /// ("9:35 AM") stay deterministic and never appear stale or in the future.
     static var now: Date {
-        var comps = DateComponents()
-        comps.calendar = Calendar(identifier: .gregorian)
-        comps.timeZone = TimeZone(secondsFromGMT: 0)
-        comps.year = 2025
-        comps.month = 1
-        comps.day = 15
-        comps.hour = 17
-        comps.minute = 0
+        var comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        comps.hour = 9
+        comps.minute = 41
         comps.second = 0
-        return comps.date!
+        return Calendar.current.date(from: comps) ?? Date()
     }
 
     static var seededCalls: [CallRecord] {
@@ -272,9 +268,12 @@ enum AppStoreScreenshotFixtures {
             appState.setActiveCall(
                 callSid: "CA_APP_STORE_SCREENSHOT",
                 callerPhone: scenario.isBusiness ? "+16505550187" : "+14155550126",
-                callerName: scenario.isBusiness ? "Maria Santos" : "",
+                callerName: scenario.isBusiness ? "Maria Santos" : "City Auto",
                 authContext: fixtureAuth
             )
+            appState.activeCallReason = scenario.isBusiness
+                ? "Water heater leak · 418 Oak St"
+                : "Service estimate · Later today"
             appState.callStartTime = now.addingTimeInterval(-137)
             appState.updateActiveCallTranscript(
                 lines: liveTranscript(forBusiness: scenario.isBusiness),
@@ -455,7 +454,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+16505550187",
-                readOnServer: false
+                readOnServer: false,
+                tags: [.emergency, .sameDay]
             ),
             CallRecord(
                 id: "business-install",
@@ -472,7 +472,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+16505550163",
-                readOnServer: false
+                readOnServer: false,
+                tags: [.quote]
             ),
             CallRecord(
                 id: "business-drain",
@@ -489,7 +490,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+16505550109",
-                readOnServer: true
+                readOnServer: true,
+                tags: [.serviceRequest]
             ),
             CallRecord(
                 id: "business-follow-up",
@@ -506,7 +508,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+16505550144",
-                readOnServer: true
+                readOnServer: true,
+                tags: [.routine]
             ),
             CallRecord(
                 id: "business-spam",
@@ -518,7 +521,8 @@ enum AppStoreScreenshotFixtures {
                 transcript: "Caller: Congratulations, your business has been selected.",
                 voicemailURL: nil,
                 callbackNumber: nil,
-                readOnServer: true
+                readOnServer: true,
+                tags: [.spam]
             ),
         ]
     }
@@ -540,7 +544,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+14155550126",
-                readOnServer: false
+                readOnServer: false,
+                tags: [.personal]
             ),
             CallRecord(
                 id: "personal-delivery",
@@ -557,7 +562,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+14155550158",
-                readOnServer: false
+                readOnServer: false,
+                tags: [.sameDay]
             ),
             CallRecord(
                 id: "personal-school",
@@ -574,7 +580,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+14155550171",
-                readOnServer: true
+                readOnServer: true,
+                tags: [.routine]
             ),
             CallRecord(
                 id: "personal-pharmacy",
@@ -591,7 +598,8 @@ enum AppStoreScreenshotFixtures {
                 """,
                 voicemailURL: nil,
                 callbackNumber: "+14155550134",
-                readOnServer: true
+                readOnServer: true,
+                tags: [.personal]
             ),
             CallRecord(
                 id: "personal-spam",
@@ -603,7 +611,8 @@ enum AppStoreScreenshotFixtures {
                 transcript: "Caller: Your vehicle warranty is about to expire.",
                 voicemailURL: nil,
                 callbackNumber: nil,
-                readOnServer: true
+                readOnServer: true,
+                tags: [.spam]
             ),
         ]
     }
